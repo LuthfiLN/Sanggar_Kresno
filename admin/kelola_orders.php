@@ -30,7 +30,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('Pesanan tidak ditemukan.');
             }
 
-            if ($paymentStatus === 'dp_paid' && $status === 'pending') {
+            // Pembayaran terverifikasi selalu memulai produksi. Status pending
+            // hanya valid ketika DP belum terverifikasi.
+            if ($paymentStatus === 'unpaid') {
+                if (in_array($currentOrder['payment_status'], ['dp_paid', 'paid'], true)) {
+                    throw new RuntimeException('Status pembayaran terverifikasi tidak boleh diturunkan ke belum dibayar.');
+                }
+                $status = 'pending';
+            } elseif ($status === 'pending') {
                 $status = 'processing';
             }
 
@@ -131,9 +138,6 @@ require __DIR__ . '/header.php';
             <h1 class="page-main-title">Pesanan masuk</h1>
             <p class="page-subtitle">Pantau DP, pelunasan, ongkir, dan jadwal pemenuhan.</p>
         </div>
-        <button type="button" class="button button-outline-dark" onclick="window.print()">
-            &#128438; Ekspor pesanan &darr;
-        </button>
     </div>
 
     <?php if ($error): ?>

@@ -59,7 +59,10 @@ $pageTitle = 'Masuk';
                 </a>
             </div>
 
-            <h1 class="auth-card-title">Selamat datang</h1>
+            <div class="auth-card-intro">
+                <h1 class="auth-card-title">Selamat datang</h1>
+                <p>Masuk untuk melanjutkan pesanan Anda.</p>
+            </div>
 
             <?php if ($error): ?>
                 <div class="notice notice-error"><?= e($error) ?></div>
@@ -69,8 +72,8 @@ $pageTitle = 'Masuk';
                 <?= csrf_field() ?>
                 
                 <div class="form-group-clean">
-                    <label for="username">Username</label>
-                    <input id="username" type="text" name="username" placeholder="Masukkan username" required autocomplete="username" value="<?= e($_POST['username'] ?? '') ?>">
+                    <label for="username">Username atau email</label>
+                    <input id="username" type="text" name="username" placeholder="Masukkan username atau email" required autocomplete="username" value="<?= e($_POST['username'] ?? '') ?>">
                 </div>
 
                 <div class="form-group-clean">

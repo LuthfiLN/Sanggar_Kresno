@@ -17,11 +17,11 @@ Gunakan satu halaman login di `http://localhost/Sanggar_Tresno/login.php`. Setel
 
 - Pembeli memilih kue dan tanggal pengiriman di Medan, minimal 3 hari setelah pemesanan. Admin dapat menyesuaikan jadwal setelah menyepakatinya dengan pelanggan melalui chat.
 - Sistem mencatat total dan nominal DP tepat 50% dari harga kue. Ongkir dikonfirmasi terpisah lewat chat.
-- Admin mengirim detail pembayaran melalui chat dan memverifikasi transfer DP secara manual.
-- Setelah DP terverifikasi, pesanan masuk tahap produksi.
-- Admin menandai pembayaran lunas setelah sisa pembayaran diterima. Pesanan baru dapat dikirim setelah pelunasan 100%.
+- Pelanggan membayar DP 50% lewat Midtrans Snap (QRIS, Virtual Account, atau e-Wallet).
+- Setelah Midtrans mengirim notifikasi `settlement` yang signature-nya valid, pesanan masuk tahap produksi.
+- Pelunasan juga lewat Midtrans. Pesanan baru dapat dikirim setelah pelunasan 100%.
 
-Belum ada payment gateway yang diintegrasikan. Jangan menandai pembayaran terverifikasi sebelum dana benar-benar diterima. Produk contoh dan ilustrasi kue berada di folder `assets`.
+Pembayaran memakai Midtrans. Kunci ada di `.env`: `PAYMENT_SERVER_KEY`, `PAYMENT_CLIENT_KEY`, `PAYMENT_IS_PRODUCTION`. Jangan menandai lunas dari tombol browser. Status hanya berubah lewat `midtrans_notify.php`. Di dashboard Sandbox, isi Payment Notification URL ke URL publik file itu (localhost perlu tunnel seperti ngrok). Produk contoh dan ilustrasi kue berada di folder `assets`.
 
 ## Struktur aplikasi
 
@@ -37,7 +37,8 @@ cart.php           keranjang
 checkout.php       pemesanan
 orders.php         daftar pesanan
 order_detail.php   status pesanan
-payment.php        pembayaran
+payment.php        pembayaran Midtrans Snap
+midtrans_notify.php webhook status pembayaran
 chat.php           chat
 login.php          masuk
 register.php       daftar

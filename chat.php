@@ -15,9 +15,9 @@ $customer = null;
 if ($isAdmin) {
     $orders = $pdo->query("
         SELECT o.id, o.user_id, o.total, o.shipping_fee, o.dp_amount, o.address, o.payment_status, o.status, o.delivery_date, o.created_at,
-               u.name AS customer_name, u.email AS customer_email,
-               (SELECT MAX(m.created_at) FROM messages m WHERE m.order_id = o.id) AS latest_message,
-               (SELECT COUNT(*) FROM messages m WHERE m.order_id = o.id) AS message_count
+            u.name AS customer_name, u.email AS customer_email,
+            (SELECT MAX(m.created_at) FROM messages m WHERE m.order_id = o.id) AS latest_message,
+            (SELECT COUNT(*) FROM messages m WHERE m.order_id = o.id) AS message_count
         FROM orders o
         JOIN users u ON u.id = o.user_id
         ORDER BY latest_message DESC, o.created_at DESC
@@ -38,10 +38,6 @@ if ($isAdmin) {
     $orders = $pdo->prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC');
     $orders->execute([$user['id']]);
     $orders = $orders->fetchAll();
-
-    if (!$selectedOrder && $orders) {
-        $selectedOrder = (int) $orders[0]['id'];
-    }
 
     foreach ($orders as $o) {
         if ((int) $o['id'] === $selectedOrder) {

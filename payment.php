@@ -22,36 +22,43 @@ if (!$order) {
 
 $items = list_order_items((int) $orderId);
 
-$isDp = $order['payment_status'] === 'unpaid';
+if ($order['payment_status'] === 'paid') {
+    set_flash('success', 'Pesanan ini sudah lunas.');
+    header('Location: ' . app_url('order_detail.php?id=' . $orderId));
+    exit;
+}
 
+$isDp = $order['payment_status'] === 'unpaid';
+$shippingAgreed = (float) ($order['shipping_fee'] ?? 0) > 0;
+if (!$isDp && !$shippingAgreed) {
+    set_flash('error', 'Pelunasan belum tersedia. Tunggu ongkir disepakati dengan admin terlebih dahulu.');
+    header('Location: ' . app_url('order_detail.php?id=' . $orderId));
+    exit;
+}
 $sisaPelunasan = max(0, (float) $order['total'] - (float) $order['dp_amount']);
 if (!empty($order['shipping_fee'])) {
     $sisaPelunasan += (float) $order['shipping_fee'];
 }
+$amountToPay = order_amount_due($order);
 
-$amountToPay = $isDp ? (float) $order['dp_amount'] : $sisaPelunasan;
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    verify_csrf();
-    $action = $_POST['action'] ?? '';
-
-    if ($action === 'simulate_pay') {
-        if ($isDp) {
-            $update = $pdo->prepare("UPDATE orders SET payment_status = 'dp_paid', status = CASE WHEN status = 'pending' THEN 'processing' ELSE status END WHERE id = ?");
-            $update->execute([$orderId]);
-            set_flash('success', 'Pembayaran DP 50% berhasil diverifikasi! Pesananmu masuk tahap persiapan produksi.');
-        } else {
-            $update = $pdo->prepare("UPDATE orders SET payment_status = 'paid' WHERE id = ?");
-            $update->execute([$orderId]);
-            set_flash('success', 'Pelunasan berhasil diverifikasi! Pembayaran pesanan Anda sudah lunas.');
-        }
-        header('Location: ' . app_url('order_detail.php?id=' . $orderId));
-        exit;
+$snapToken = '';
+$snapError = '';
+$forceNewSnap = isset($_GET['retry']) && (string) $_GET['retry'] !== '';
+if (midtrans_configured() && $amountToPay >= 1) {
+    try {
+        $customerQuery = $pdo->prepare('SELECT name, email FROM users WHERE id = ?');
+        $customerQuery->execute([(int) $order['user_id']]);
+        $customer = $customerQuery->fetch() ?: [];
+        $snap = midtrans_create_snap($order, $customer, $forceNewSnap);
+        $snapToken = (string) ($snap['token'] ?? '');
+    } catch (Throwable $e) {
+        $snapError = $e->getMessage();
     }
+} elseif (!midtrans_configured()) {
+    $snapError = 'Kunci Midtrans belum diatur.';
 }
 
-$orderCode = 'SR-' . date('y', strtotime($order['created_at'])) . str_pad((string)$orderId, 4, '0', STR_PAD_LEFT);
-$vaNumber = '80777 ' . substr(preg_replace('/\D/', '', (string) $order['phone']) ?: '081234567810', 0, 12);
+$orderCode = order_code($order);
 $pageTitle = ($isDp ? 'Pembayaran DP' : 'Pelunasan') . ' - ' . $orderCode;
 $currentNav = 'orders';
 require __DIR__ . '/header.php';
@@ -85,77 +92,34 @@ require __DIR__ . '/header.php';
             <section class="panel qris-box">
                 <div class="qris-header">
                     <div class="qris-logo">
-                        <span class="qris-badge">QRIS</span>
-                        <span class="qris-sub">QR Indonesian Standard</span>
+                        <span class="qris-badge">MIDTRANS</span>
+                        <span class="qris-sub">QRIS, Virtual Account, e-Wallet</span>
                     </div>
-                    <span class="method-tag">Metode otomatis</span>
+                    <span class="method-tag"><?= midtrans_is_production() ? 'Production' : 'Sandbox' ?></span>
                 </div>
 
                 <div class="qris-body">
                     <p class="qris-title-amount">TOTAL <?= $isDp ? 'DP' : 'PELUNASAN' ?> YANG DIBAYAR</p>
                     <h2 class="qris-nominal"><?= rupiah($amountToPay) ?></h2>
 
-                    <div class="qris-code-frame">
-                        <svg class="qris-qr-svg" viewBox="0 0 200 200" width="180" height="180"
-                            aria-label="QR Code QRIS">
-                            <rect width="200" height="200" fill="#ffffff" rx="8" />
-                            <rect x="20" y="20" width="46" height="46" fill="#183c33" rx="4" />
-                            <rect x="27" y="27" width="32" height="32" fill="#ffffff" rx="2" />
-                            <rect x="33" y="33" width="20" height="20" fill="#183c33" rx="2" />
-                            <rect x="134" y="20" width="46" height="46" fill="#183c33" rx="4" />
-                            <rect x="141" y="27" width="32" height="32" fill="#ffffff" rx="2" />
-                            <rect x="147" y="33" width="20" height="20" fill="#183c33" rx="2" />
-                            <rect x="20" y="134" width="46" height="46" fill="#183c33" rx="4" />
-                            <rect x="27" y="141" width="32" height="32" fill="#ffffff" rx="2" />
-                            <rect x="33" y="147" width="20" height="20" fill="#183c33" rx="2" />
-                            <rect x="80" y="80" width="40" height="40" fill="#c85f43" rx="6" />
-                            <text x="100" y="105" font-family="'DM Serif Display', Georgia, serif" font-size="18"
-                                fill="#ffffff" text-anchor="middle" font-weight="bold">ST</text>
-                        </svg>
-                    </div>
-
-                    <p class="qris-merchant">NMID: ID1029384756201 &middot; <strong>SANGGAR KRESNO</strong></p>
-
+                    <?php if ($snapError !== ''): ?>
+                    <p class="payment-note"><?= e($snapError) ?></p>
+                    <?php else: ?>
                     <ol class="payment-steps-list">
-                        <li><span>01</span> Buka aplikasi m-Banking atau e-Wallet (GoPay, OVO, Dana, ShopeePay).</li>
-                        <li><span>02</span> Scan kode QRIS di atas dan pastikan nama penerima <strong>SANGGAR
-                                KRESNO</strong>.</li>
-                        <li><span>03</span> Selesaikan pembayaran sebesar <strong><?= rupiah($amountToPay) ?></strong>.
-                        </li>
+                        <li><span>01</span> Klik tombol bayar. Jendela Midtrans terbuka.</li>
+                        <li><span>02</span> Pilih QRIS, Virtual Account, atau e-Wallet.</li>
+                        <li><span>03</span> Bayar tepat <strong><?= rupiah($amountToPay) ?></strong>. Status berubah
+                            setelah Midtrans mengonfirmasi.</li>
                     </ol>
-
-                    <form method="post" class="qris-action-form">
-                        <?= csrf_field() ?>
-                        <input type="hidden" name="action" value="simulate_pay">
-                        <button type="submit" class="button button-dark button-large button-full">
-                            &#10003; Simulasi Bayar <?= $isDp ? 'DP' : 'Pelunasan' ?>
-                        </button>
-                    </form>
-                    <small class="qris-hint">Simulasi pembayaran instan untuk pengujian alur pre-order sistem.</small>
-                </div>
-            </section>
-
-            <section class="panel va-box">
-                <div class="va-header">
-                    <div>
-                        <h3>Alternatif: Virtual Account BCA</h3>
-                        <p style="font-size: 11px; color: var(--muted); margin: 0;">Bisa transfer via ATM, m-BCA, atau
-                            KlikBCA.</p>
-                    </div>
-                    <span class="va-bank-badge">BCA</span>
-                </div>
-                <div class="va-number-card">
-                    <div>
-                        <span class="va-label">NOMOR VIRTUAL ACCOUNT</span>
-                        <strong class="va-digits" id="vaNumberDisplay"><?= e($vaNumber) ?></strong>
-                        <small>a.n. SANGGAR KRESNO - <?= rupiah($amountToPay) ?></small>
-                    </div>
-                    <button type="button" class="button button-outline button-small" onclick="copyVA()">
-                        Salin nomor VA
+                    <button type="button" id="pay-button" class="button button-dark button-large button-full">
+                        Bayar <?= $isDp ? 'DP' : 'Pelunasan' ?> via Midtrans
                     </button>
+                    <button type="button" id="retry-payment-button" class="button button-outline-dark button-full" hidden>
+                        Pilih metode pembayaran lain
+                    </button>
+                    <small class="qris-hint">Pembayaran diproses Midtrans. Jika gagal atau dibatalkan, pilih metode lain tanpa membuat pesanan baru.</small>
+                    <?php endif; ?>
                 </div>
-                <p class="va-note">m-BCA &rarr; m-Transfer &rarr; BCA Virtual Account &rarr; Masukkan nomor &rarr;
-                    Konfirmasi nominal.</p>
             </section>
         </div>
 
@@ -232,15 +196,30 @@ require __DIR__ . '/header.php';
     </div>
 </main>
 
+<?php if ($snapToken !== ''): ?>
+<script src="<?= e(midtrans_snap_js()) ?>" data-client-key="<?= e(midtrans_client_key()) ?>"></script>
 <script>
-function copyVA() {
-    const text = document.getElementById('vaNumberDisplay').innerText.replace(/\s+/g, '');
-    navigator.clipboard.writeText(text).then(function() {
-        alert('Nomor Virtual Account disalin: ' + text);
-    }).catch(function() {
-        alert('Gagal menyalin. Silakan salin manual: ' + text);
+document.getElementById('pay-button').addEventListener('click', function () {
+    window.snap.pay(<?= json_encode($snapToken) ?>, {
+        onSuccess: function () {
+            window.location.href = <?= json_encode(app_url('order_detail.php?id=' . (int) $orderId)) ?>;
+        },
+        onPending: function () {
+            window.location.href = <?= json_encode(app_url('order_detail.php?id=' . (int) $orderId)) ?>;
+        },
+        onError: function () {
+            document.getElementById('retry-payment-button').hidden = false;
+            alert('Pembayaran gagal diproses Midtrans. Pilih metode pembayaran lain.');
+        },
+        onClose: function () {
+            document.getElementById('retry-payment-button').hidden = false;
+        }
     });
-}
+});
+document.getElementById('retry-payment-button').addEventListener('click', function () {
+    window.location.href = <?= json_encode(app_url('payment.php?id=' . (int) $orderId . '&retry=' . time())) ?>;
+});
 </script>
+<?php endif; ?>
 
 <?php require __DIR__ . '/footer.php'; ?>

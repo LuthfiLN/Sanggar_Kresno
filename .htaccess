@@ -1,0 +1,11 @@
+# Protect configuration, runtime data, and repository files.
+<FilesMatch "^(\.env|\.gitignore|README\.md)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(?:\.git|storage)(?:/|$) - [F,L]
+</IfModule>
+
+Options -Indexes

@@ -525,24 +525,26 @@ img {
 }
 
 .auth-body {
-    background: #e7e6e1;
+    background: linear-gradient(135deg, #f1f0eb 0%, #e2e3dc 100%);
     min-height: 100vh;
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 24px 0;
 }
 
 .auth-screen-container {
     width: 100%;
-    max-width: 420px;
-    padding: 24px 16px;
+    max-width: 460px;
+    padding: 16px;
 }
 
 .auth-card-clean {
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(31, 35, 30, 0.08);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-md);
-    padding: 36px 32px;
+    box-shadow: 0 20px 55px rgba(31, 35, 30, 0.12);
+    padding: 40px 38px 30px;
     text-align: center;
 }
 
@@ -557,11 +559,22 @@ img {
     gap: 12px;
 }
 
+.auth-card-intro {
+    margin-bottom: 28px;
+}
+
+.auth-card-intro p {
+    margin: 8px 0 0;
+    color: var(--ink-muted);
+    font-size: 13px;
+}
+
 .auth-card-title {
-    margin: 0 0 24px;
+    margin: 0;
     font-family: var(--font-serif);
-    font-size: 28px;
+    font-size: clamp(30px, 6vw, 36px);
     font-weight: 400;
+    line-height: 1.1;
     color: var(--ink-primary);
 }
 
@@ -597,6 +610,7 @@ img {
 .form-group-clean textarea:focus {
     outline: none;
     border-color: var(--ink-primary);
+    box-shadow: 0 0 0 3px rgba(31, 35, 30, 0.09);
 }
 
 .auth-card-footer {
@@ -1253,6 +1267,70 @@ img {
     grid-template-columns: minmax(0, 1.6fr) minmax(min(100%, 20rem), 1fr);
     gap: 1.5rem;
     align-items: flex-start;
+}
+
+.checkout-page .form-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.checkout-page .form-stack > label,
+.checkout-page .form-grid > label {
+    display: block;
+    color: var(--ink-primary);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.checkout-page .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.checkout-page .form-stack input,
+.checkout-page .form-stack select,
+.checkout-page .form-stack textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 7px;
+    padding: 11px 13px;
+    border: 1px solid #d5d8cf;
+    border-radius: var(--radius-sm);
+    background: #fff;
+    color: var(--ink-primary);
+    font: inherit;
+    font-size: 13.5px;
+}
+
+.checkout-page .form-stack textarea {
+    min-height: 92px;
+    resize: vertical;
+}
+
+.checkout-page .form-stack small {
+    display: block;
+    margin-top: 6px;
+    color: var(--ink-muted);
+    font-size: 11.5px;
+    font-weight: 400;
+    line-height: 1.45;
+}
+
+.checkout-page .checkout-section-title {
+    margin: 0 0 2px;
+    font-family: var(--font-serif);
+    font-size: 22px;
+    font-weight: 400;
+}
+
+@media (max-width: 600px) {
+    .checkout-page .form-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .cart-main-stack {

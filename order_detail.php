@@ -43,6 +43,7 @@ if ($isFullyPaid) {
     $paidAmount = $totalWithShipping;
 }
 $remainingAmount = max(0.0, $totalWithShipping - $paidAmount);
+$shippingAgreed = (float) ($order['shipping_fee'] ?? 0) > 0;
 
 $scheduledDateStr = $order['delivery_date'] ? indo_date($order['delivery_date']) : 'Belum ditentukan';
 $pageTitle = 'Status Preorder #' . $orderCode;
@@ -212,19 +213,20 @@ require __DIR__ . '/header.php';
                     href="<?= e(app_url('payment.php?id=' . (int) $order['id'])) ?>">
                     Bayar DP 50% Sekarang &rarr;
                 </a>
-                <?php else: ?>
+                <?php elseif (!$isFullyPaid && $shippingAgreed): ?>
                 <h3 class="action-amount-large"><?= rupiah($remainingAmount) ?></h3>
                 <p class="action-desc">Sisa pelunasan produk dan ongkir sebelum kurir berangkat.</p>
-                <button type="button" class="button button-solid-black button-full"
-                    onclick="alert('Pelunasan dapat ditransfer via QRIS/VA sebelum tanggal pengiriman. Silakan konfirmasi via Chat Admin.')">
-                    Lihat instruksi pelunasan
-                </button>
+                <a class="button button-solid-black button-full"
+                    href="<?= e(app_url('payment.php?id=' . (int) $order['id'])) ?>">
+                    Bayar pelunasan
+                </a>
+                <?php elseif (!$isFullyPaid): ?>
+                <h3 class="action-amount-large">Menunggu ongkir</h3>
+                <p class="action-desc">Pelunasan tersedia setelah ongkir disepakati dengan admin.</p>
+                <?php else: ?>
+                <h3 class="action-amount-large"><?= rupiah(0) ?></h3>
+                <p class="action-desc">Pembayaran sudah lunas.</p>
                 <?php endif; ?>
-
-                <button type="button" class="button button-outline-dark button-full button-print"
-                    onclick="window.print()">
-                    &#128438; Unduh ringkasan pesanan
-                </button>
             </section>
 
             <section class="panel proof-dp-panel">

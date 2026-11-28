@@ -436,3 +436,290 @@ function greeting_time(): string
     }
     return 'Selamat malam';
 }
+
+function env_value(string $key, string $default = ''): string
+{
+    $value = getenv($key);
+    if ($value === false || $value === '') {
+        $value = $_ENV[$key] ?? $_SERVER[$key] ?? $default;
+    }
+    return trim((string) $value);
+}
+
+function midtrans_is_production(): bool
+{
+    return in_array(strtolower(env_value('PAYMENT_IS_PRODUCTION', 'false')), ['1', 'true', 'yes'], true);
+}
+
+function midtrans_server_key(): string
+{
+    return env_value('PAYMENT_SERVER_KEY');
+}
+
+function midtrans_client_key(): string
+{
+    return env_value('PAYMENT_CLIENT_KEY');
+}
+
+function midtrans_configured(): bool
+{
+    return midtrans_server_key() !== '' && midtrans_client_key() !== '';
+}
+
+function midtrans_api_base(): string
+{
+    return midtrans_is_production()
+        ? 'https://app.midtrans.com'
+        : 'https://app.sandbox.midtrans.com';
+}
+
+function midtrans_snap_js(): string
+{
+    return midtrans_is_production()
+        ? 'https://app.midtrans.com/snap/snap.js'
+        : 'https://app.sandbox.midtrans.com/snap/snap.js';
+}
+
+function order_amount_due(array $order): float
+{
+    if (($order['payment_status'] ?? '') === 'unpaid') {
+        return round((float) $order['dp_amount'], 2);
+    }
+    $remaining = max(0, (float) $order['total'] - (float) $order['dp_amount']);
+    $remaining += (float) ($order['shipping_fee'] ?? 0);
+    return round($remaining, 2);
+}
+
+function midtrans_charge_key(array $order): string
+{
+    $kind = ($order['payment_status'] ?? '') === 'unpaid' ? 'DP' : 'LUNAS';
+    return $kind . '-' . (int) round(order_amount_due($order));
+}
+
+function midtrans_order_id(array $order, ?string $attempt = null): string
+{
+    $suffix = $attempt ?? substr(bin2hex(random_bytes(3)), 0, 6);
+    return order_code($order) . '-' . midtrans_charge_key($order) . '-' . $suffix;
+}
+
+function midtrans_snap_cache_path(int $orderId): string
+{
+    $dir = __DIR__ . DIRECTORY_SEPARATOR . 'storage';
+    if (!is_dir($dir)) {
+        mkdir($dir, 0755, true);
+    }
+    return $dir . DIRECTORY_SEPARATOR . 'snap-' . $orderId . '.json';
+}
+
+function midtrans_cached_snap(array $order): ?array
+{
+    $path = midtrans_snap_cache_path((int) $order['id']);
+    if (!is_file($path)) {
+        return null;
+    }
+    $cached = json_decode((string) file_get_contents($path), true);
+    if (!is_array($cached) || ($cached['charge_key'] ?? '') !== midtrans_charge_key($order)) {
+        return null;
+    }
+    if ((int) ($cached['expires_at'] ?? 0) < time() + 120 || empty($cached['token'])) {
+        return null;
+    }
+    return $cached;
+}
+
+function midtrans_create_snap(array $order, array $customer, bool $forceNew = false): array
+{
+    $cached = $forceNew ? null : midtrans_cached_snap($order);
+    if ($cached !== null) {
+        return $cached;
+    }
+
+    $serverKey = midtrans_server_key();
+    if ($serverKey === '' || midtrans_client_key() === '') {
+        throw new RuntimeException('Server Key atau Client Key Midtrans belum diisi di .env.');
+    }
+
+    $gross = (int) round(order_amount_due($order));
+    if ($gross < 1) {
+        throw new RuntimeException('Nominal pembayaran tidak valid.');
+    }
+
+    $isDp = ($order['payment_status'] ?? '') === 'unpaid';
+    $code = order_code($order);
+    if ($isDp) {
+        $itemDetails = [[
+            'id' => 'DP-' . (int) $order['id'],
+            'price' => $gross,
+            'quantity' => 1,
+            'name' => 'DP 50% ' . $code,
+        ]];
+    } else {
+        $productRemain = (int) round(max(0, (float) $order['total'] - (float) $order['dp_amount']));
+        $shipping = (int) round((float) ($order['shipping_fee'] ?? 0));
+        $itemDetails = [];
+        if ($productRemain > 0) {
+            $itemDetails[] = [
+                'id' => 'LUNAS-' . (int) $order['id'],
+                'price' => $productRemain,
+                'quantity' => 1,
+                'name' => 'Pelunasan ' . $code,
+            ];
+        }
+        if ($shipping > 0) {
+            $itemDetails[] = [
+                'id' => 'ONGKIR-' . (int) $order['id'],
+                'price' => $shipping,
+                'quantity' => 1,
+                'name' => 'Ongkir ' . $code,
+            ];
+        }
+        $sum = 0;
+        foreach ($itemDetails as $row) {
+            $sum += (int) $row['price'];
+        }
+        if ($sum !== $gross) {
+            $itemDetails = [[
+                'id' => 'LUNAS-' . (int) $order['id'],
+                'price' => $gross,
+                'quantity' => 1,
+                'name' => 'Pelunasan ' . $code,
+            ]];
+        }
+    }
+
+    $name = trim((string) ($customer['name'] ?? $order['recipient_name'] ?? 'Pelanggan'));
+    $parts = preg_split('/\s+/', $name) ?: ['Pelanggan'];
+    $first = array_shift($parts) ?: 'Pelanggan';
+    $appUrl = rtrim(env_value('APP_URL', 'http://localhost/Sanggar_Tresno'), '/');
+
+    $payload = [
+        'transaction_details' => [
+            'order_id' => midtrans_order_id($order),
+            'gross_amount' => $gross,
+        ],
+        'item_details' => $itemDetails,
+        'customer_details' => [
+            'first_name' => $first,
+            'last_name' => trim(implode(' ', $parts)),
+            'email' => (string) ($customer['email'] ?? ''),
+            'phone' => (string) ($order['phone'] ?? ''),
+        ],
+        'callbacks' => [
+            'finish' => $appUrl . '/order_detail.php?id=' . (int) $order['id'],
+        ],
+        'expiry' => [
+            'unit' => 'hours',
+            'duration' => 24,
+        ],
+    ];
+
+    $ch = curl_init(midtrans_api_base() . '/snap/v1/transactions');
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER => [
+            'Content-Type: application/json',
+            'Accept: application/json',
+            'Authorization: Basic ' . base64_encode($serverKey . ':'),
+        ],
+        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
+        CURLOPT_TIMEOUT => 20,
+    ]);
+    $raw = curl_exec($ch);
+    $errno = curl_errno($ch);
+    $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($errno !== 0 || !is_string($raw)) {
+        throw new RuntimeException('Tidak terhubung ke Midtrans. Periksa internet server.');
+    }
+    $data = json_decode($raw, true);
+    if ($status >= 400 || !is_array($data) || empty($data['token'])) {
+        $message = is_array($data)
+            ? (string) ($data['error_messages'][0] ?? $data['status_message'] ?? 'Gagal membuat transaksi.')
+            : 'Gagal membuat transaksi.';
+        throw new RuntimeException($message);
+    }
+    $data['charge_key'] = midtrans_charge_key($order);
+    $data['expires_at'] = time() + (23 * 3600);
+    file_put_contents(
+        midtrans_snap_cache_path((int) $order['id']),
+        json_encode($data, JSON_UNESCAPED_UNICODE)
+    );
+    return $data;
+}
+
+function midtrans_signature_valid(array $notification): bool
+{
+    $serverKey = midtrans_server_key();
+    $given = (string) ($notification['signature_key'] ?? '');
+    if ($serverKey === '' || $given === '') {
+        return false;
+    }
+    $expected = hash(
+        'sha512',
+        (string) ($notification['order_id'] ?? '')
+        . (string) ($notification['status_code'] ?? '')
+        . (string) ($notification['gross_amount'] ?? '')
+        . $serverKey
+    );
+    return hash_equals($expected, $given);
+}
+
+function apply_midtrans_payment(string $midtransOrderId, string $transactionStatus, string $fraudStatus, int $grossAmount): bool
+{
+    $transactionStatus = strtolower(trim($transactionStatus));
+    $fraudStatus = strtolower(trim($fraudStatus));
+
+    if (!preg_match('/^(SR-\d{6}-(\d+))-(DP|LUNAS)-(\d+)-([a-f0-9]{6})$/i', $midtransOrderId, $match)) {
+        error_log('Midtrans payment rejected: invalid order_id format ' . $midtransOrderId);
+        return false;
+    }
+    $orderCode = $match[1];
+    $localId = (int) $match[2];
+    $kind = strtoupper($match[3]);
+    if ($grossAmount !== (int) $match[4]) {
+        error_log('Midtrans payment rejected: gross amount mismatch for ' . $midtransOrderId);
+        return false;
+    }
+
+    $pdo = db();
+    $query = $pdo->prepare('SELECT * FROM orders WHERE id = ? LIMIT 1');
+    $query->execute([$localId]);
+    $order = $query->fetch();
+    if (!$order || order_code($order) !== $orderCode) {
+        error_log('Midtrans payment rejected: order not found for ' . $midtransOrderId);
+        return false;
+    }
+    $localId = (int) $order['id'];
+    if ((int) round(order_amount_due($order)) !== $grossAmount) {
+        return false;
+    }
+    if ($kind === 'DP' && $order['payment_status'] !== 'unpaid') {
+        return $order['payment_status'] === 'dp_paid' || $order['payment_status'] === 'paid';
+    }
+    if ($kind === 'LUNAS' && $order['payment_status'] === 'paid') {
+        return true;
+    }
+    if ($kind === 'LUNAS' && $order['payment_status'] !== 'dp_paid') {
+        return false;
+    }
+
+    $paid = in_array($transactionStatus, ['settlement', 'capture'], true)
+        && ($transactionStatus !== 'capture' || $fraudStatus === '' || $fraudStatus === 'accept');
+    if (!$paid) {
+        return false;
+    }
+
+    if ($kind === 'DP') {
+        $update = $pdo->prepare("UPDATE orders SET payment_status = 'dp_paid', status = CASE WHEN status IN ('pending', 'cancelled') THEN 'processing' ELSE status END WHERE id = ? AND payment_status = 'unpaid'");
+    } else {
+        $update = $pdo->prepare("UPDATE orders SET payment_status = 'paid', status = CASE WHEN status IN ('pending', 'cancelled') THEN 'processing' ELSE status END WHERE id = ? AND payment_status = 'dp_paid'");
+    }
+    $update->execute([$localId]);
+    if ($update->rowCount() !== 1) {
+        error_log('Midtrans payment rejected: status update affected no order for ' . $midtransOrderId);
+        return false;
+    }
+    return true;
+}

@@ -229,7 +229,7 @@ require __DIR__ . '/header.php';
 
                     <div class="form-group-clean">
                         <label for="image_url">Foto produk</label>
-                        <input id="image_url" type="text" name="image_url" placeholder="assets/product-nastar.jpg"
+                        <input id="image_url" type="text" name="image_url" placeholder="Link Gambar"
                             value="<?= e($editProduct['image_url'] ?? '') ?>"
                             oninput="document.getElementById('formImgPreview').src = this.value || 'assets/product-nastar.png'">
                     </div>
