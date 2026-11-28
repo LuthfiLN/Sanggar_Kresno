@@ -54,7 +54,7 @@ $orderCode = 'SR-' . date('y', strtotime($order['created_at'])) . str_pad((strin
 $vaNumber = '80777 ' . substr(preg_replace('/\D/', '', (string) $order['phone']) ?: '081234567810', 0, 12);
 $pageTitle = ($isDp ? 'Pembayaran DP' : 'Pelunasan') . ' - ' . $orderCode;
 $currentNav = 'orders';
-require __DIR__ . '/app/Views/header.php';
+require __DIR__ . '/header.php';
 ?>
 <main class="page-shell payment-page">
     <nav class="checkout-steps" aria-label="Tahap pemesanan">
@@ -243,4 +243,4 @@ function copyVA() {
 }
 </script>
 
-<?php require __DIR__ . '/app/Views/footer.php'; ?>
+<?php require __DIR__ . '/footer.php'; ?>

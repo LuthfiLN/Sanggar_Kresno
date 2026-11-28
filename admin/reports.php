@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__) . '/config.php';
+require dirname(__DIR__) . '/pdf.php';
 require_admin();
 $pdo = db();
 
@@ -73,7 +74,7 @@ if (($_GET['export'] ?? '') === 'pdf') {
 
 $pageTitle = 'Laporan Penjualan';
 $adminActive = 'reports';
-require dirname(__DIR__) . '/app/Views/Admin/header.php';
+require __DIR__ . '/header.php';
 ?>
 <main class="admin-page-wrap">
     <div class="panel-header-row kelola-orders-header">
@@ -185,4 +186,4 @@ require dirname(__DIR__) . '/app/Views/Admin/header.php';
         </div>
     </section>
 </main>
-<?php require dirname(__DIR__) . '/app/Views/Admin/footer.php'; ?>
+<?php require __DIR__ . '/footer.php'; ?>

@@ -43,7 +43,7 @@ $products = search_active_products($search, $category);
 $nextBatchDate = indo_date(date('Y-m-d', strtotime('+3 days')));
 $pageTitle = 'Katalog Pre-Order';
 $currentNav = 'menu';
-require __DIR__ . '/app/Views/header.php';
+require __DIR__ . '/header.php';
 ?>
 <main class="page-shell">
     <div class="catalog-header-wrap">
@@ -161,4 +161,4 @@ require __DIR__ . '/app/Views/header.php';
         </div>
     </section>
 </main>
-<?php require __DIR__ . '/app/Views/footer.php'; ?>
+<?php require __DIR__ . '/footer.php'; ?>

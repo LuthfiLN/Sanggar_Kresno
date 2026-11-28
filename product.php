@@ -35,7 +35,7 @@ $defaultDeliveryDate = $parsedSavedDeliveryDate && $parsedSavedDeliveryDate->for
 $defaultFulfillment = $_SESSION['preorder_fulfillment'] ?? 'delivery';
 $pageTitle = $product['name'] . ' - Detail Pre-order';
 $currentNav = 'menu';
-require __DIR__ . '/app/Views/header.php';
+require __DIR__ . '/header.php';
 ?>
 <main class="page-shell product-detail-shell">
     <nav class="product-breadcrumb-bar" aria-label="Breadcrumb">
@@ -52,21 +52,6 @@ require __DIR__ . '/app/Views/header.php';
             <div class="product-main-image-frame">
                 <img id="mainProductImg" src="<?= e(asset_url($product['image_url'] ?: 'assets/product-nastar.png')) ?>"
                     alt="<?= e($product['name']) ?>">
-            </div>
-            <div class="product-thumbs-row">
-                <div class="thumb-box is-active"
-                    onclick="changeThumb(this, '<?= e(asset_url($product['image_url'] ?: 'assets/product-nastar.png')) ?>')">
-                    <img src="<?= e(asset_url($product['image_url'] ?: 'assets/product-nastar.png')) ?>"
-                        alt="Thumbnail 1">
-                </div>
-                <div class="thumb-box"
-                    onclick="changeThumb(this, '<?= e(asset_url('assets/product-kastengel.png')) ?>')">
-                    <img src="<?= e(asset_url('assets/product-kastengel.png')) ?>" alt="Thumbnail 2">
-                </div>
-                <div class="thumb-box"
-                    onclick="changeThumb(this, '<?= e(asset_url('assets/product-putri-salju.png')) ?>')">
-                    <img src="<?= e(asset_url('assets/product-putri-salju.png')) ?>" alt="Thumbnail 3">
-                </div>
             </div>
         </div>
 
@@ -199,12 +184,6 @@ require __DIR__ . '/app/Views/header.php';
             input.focus();
         }
     });
-
-    function changeThumb(el, src) {
-        document.getElementById('mainProductImg').src = src;
-        document.querySelectorAll('.thumb-box').forEach(b => b.classList.remove('is-active'));
-        el.classList.add('is-active');
-    }
 </script>
 
-<?php require __DIR__ . '/app/Views/footer.php'; ?>
+<?php require __DIR__ . '/footer.php'; ?>

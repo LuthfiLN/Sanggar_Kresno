@@ -9,7 +9,7 @@ $orders = list_orders_for_user((int) $user['id']);
 
 $pageTitle = 'Pesanan Saya';
 $currentNav = 'orders';
-require __DIR__ . '/app/Views/header.php';
+require __DIR__ . '/header.php';
 ?>
 <main class="page-shell">
     <div class="page-heading">
@@ -71,4 +71,4 @@ require __DIR__ . '/app/Views/header.php';
         </div>
     <?php endif; ?>
 </main>
-<?php require __DIR__ . '/app/Views/footer.php'; ?>
+<?php require __DIR__ . '/footer.php'; ?>

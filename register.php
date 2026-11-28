@@ -58,7 +58,7 @@ $pageTitle = 'Daftar Akun';
         <div class="auth-card-clean">
             <div class="auth-card-header">
                 <a class="brand auth-brand" href="<?= e(app_url('index.php')) ?>">
-                    <img class="brand-logo" src="<?= e(asset_url('assets/Logo.png')) ?>" alt="Logo Sanggar Kresno">
+                    <img class="brand-logo" src="<?= e(asset_url('assets/Logo (1).png')) ?>" alt="Logo Sanggar Kresno">
                     <span class="brand-text">
                         Sanggar <strong>Kresno</strong>
                         <small>Aneka Kue Rumahan &bull; PRE-ORDER</small>

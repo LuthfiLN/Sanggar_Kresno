@@ -90,7 +90,7 @@ if ($editId) {
 
 $pageTitle = 'Kelola Produk & Pre-Order';
 $adminActive = 'products';
-require dirname(__DIR__) . '/app/Views/Admin/header.php';
+require __DIR__ . '/header.php';
 ?>
 <main class="admin-page-wrap">
     <div class="panel-header-row kelola-products-header">
@@ -228,8 +228,8 @@ require dirname(__DIR__) . '/app/Views/Admin/header.php';
                     </div>
 
                     <div class="form-group-clean">
-                        <label for="image_url">Foto produk (Path aset / URL)</label>
-                        <input id="image_url" type="text" name="image_url" placeholder="assets/product-nastar.png"
+                        <label for="image_url">Foto produk</label>
+                        <input id="image_url" type="text" name="image_url" placeholder="assets/product-nastar.jpg"
                             value="<?= e($editProduct['image_url'] ?? '') ?>"
                             oninput="document.getElementById('formImgPreview').src = this.value || 'assets/product-nastar.png'">
                     </div>
@@ -301,4 +301,4 @@ require dirname(__DIR__) . '/app/Views/Admin/header.php';
         </div>
     </div>
 </main>
-<?php require dirname(__DIR__) . '/app/Views/Admin/footer.php'; ?>
+<?php require __DIR__ . '/footer.php'; ?>

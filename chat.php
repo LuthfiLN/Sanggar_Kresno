@@ -149,9 +149,9 @@ $currentNav = 'chat';
 
 if ($isAdmin) {
     $adminActive = 'chat';
-    require __DIR__ . '/app/Views/Admin/header.php';
+    require __DIR__ . '/admin/header.php';
 } else {
-    require __DIR__ . '/app/Views/header.php';
+    require __DIR__ . '/header.php';
 }
 ?>
 <main class="page-shell chat-shell">
@@ -358,4 +358,4 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 
-<?php require dirname(__DIR__) . ($isAdmin ? '/Views/Admin/footer.php' : '/Views/footer.php'); ?>
+<?php require __DIR__ . ($isAdmin ? '/admin/footer.php' : '/footer.php'); ?>

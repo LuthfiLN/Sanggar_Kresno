@@ -7,7 +7,7 @@ $currentNav = $currentNav ?? '';
     <div class="footer-inner">
         <div class="footer-brand">
             <a class="brand" href="<?= e(app_url('index.php')) ?>">
-                <img class="brand-logo" src="<?= e(asset_url('assets/Logo.png')) ?>" alt="Logo Sanggar Kresno">
+                <img class="brand-logo" src="<?= e(asset_url('assets/Logo (1).png')) ?>" alt="Logo Sanggar Kresno">
                 <span>Sanggar <strong>Kresno</strong><small>Resep rumahan, dibuat segar.</small></span>
             </a>
         </div>

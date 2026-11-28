@@ -1,5 +1,5 @@
 <?php
-require_once dirname(__DIR__, 2) . '/config.php';
+require_once __DIR__ . '/config.php';
 
 $pageTitle = $pageTitle ?? 'Aneka kue rumahan';
 $currentNav = $currentNav ?? '';
@@ -29,7 +29,7 @@ $flashMessage = take_flash();
     <header class="site-header">
         <div class="header-left">
             <a class="brand" href="<?= e(app_url('index.php')) ?>">
-                <img class="brand-logo" src="<?= e(asset_url('assets/Logo.png')) ?>" alt="Logo Sanggar Kresno">
+                <img class="brand-logo" src="<?= e(asset_url('assets/Logo (1).png')) ?>" alt="Logo Sanggar Kresno">
                 <span class="brand-text">
                     Sanggar <strong>Kresno</strong>
                     <small>Aneka Kue Rumahan &bull; PRE-ORDER</small>

@@ -41,7 +41,7 @@ $adminNavigation = [
                     </svg>
                 </button>
                 <a class="brand admin-brand" href="<?= e(app_url('admin/index.php')) ?>">
-                    <img class="brand-logo" src="<?= e(asset_url('assets/Logo.png')) ?>" alt="Logo Sanggar Kresno">
+                    <img class="brand-logo" src="<?= e(asset_url('assets/Logo (1).png')) ?>" alt="Logo Sanggar Kresno">
                     <span class="brand-text">
                         Sanggar <strong>Kresno</strong>
                         <small>RUANG ADMIN</small>

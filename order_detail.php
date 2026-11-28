@@ -47,7 +47,7 @@ $remainingAmount = max(0.0, $totalWithShipping - $paidAmount);
 $scheduledDateStr = $order['delivery_date'] ? indo_date($order['delivery_date']) : 'Belum ditentukan';
 $pageTitle = 'Status Preorder #' . $orderCode;
 $currentNav = 'orders';
-require __DIR__ . '/app/Views/header.php';
+require __DIR__ . '/header.php';
 ?>
 <main class="page-shell order-detail-page">
     <nav class="product-breadcrumb-bar" aria-label="Breadcrumb">
@@ -250,4 +250,4 @@ require __DIR__ . '/app/Views/header.php';
         </aside>
     </div>
 </main>
-<?php require __DIR__ . '/app/Views/footer.php'; ?>
+<?php require __DIR__ . '/footer.php'; ?>

@@ -41,7 +41,7 @@ $productionItems = $productionQuery->fetchAll();
 
 $pageTitle = 'Ringkasan Batch';
 $adminActive = 'overview';
-require dirname(__DIR__) . '/app/Views/Admin/header.php';
+require __DIR__ . '/header.php';
 ?>
 <main class="admin-page-wrap">
     <div class="admin-dashboard-hero">
@@ -209,4 +209,4 @@ require dirname(__DIR__) . '/app/Views/Admin/header.php';
         </aside>
     </div>
 </main>
-<?php require dirname(__DIR__) . '/app/Views/Admin/footer.php'; ?>
+<?php require __DIR__ . '/footer.php'; ?>

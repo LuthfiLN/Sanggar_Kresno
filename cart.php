@@ -66,7 +66,7 @@ if ($viewer) {
 
 $pageTitle = 'Keranjang Checkout';
 $currentNav = 'cart';
-require __DIR__ . '/app/Views/header.php';
+require __DIR__ . '/header.php';
 ?>
 <main class="page-shell cart-page">
     <nav class="checkout-steps" aria-label="Tahap pemesanan">
@@ -230,4 +230,4 @@ require __DIR__ . '/app/Views/header.php';
     </div>
     <?php endif; ?>
 </main>
-<?php require __DIR__ . '/app/Views/footer.php'; ?>
+<?php require __DIR__ . '/footer.php'; ?>

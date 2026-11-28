@@ -25,47 +25,30 @@ Belum ada payment gateway yang diintegrasikan. Jangan menandai pembayaran terver
 
 ## Struktur aplikasi
 
-Halaman publik berada di root, halaman admin berada di `admin/`, sehingga URL Apache/XAMPP tetap langsung dan tidak membutuhkan router tambahan. Kode bersama dikelompokkan berdasarkan tanggung jawab:
+PHP native. Satu halaman satu file. Tidak ada router dan tidak ada folder framework.
 
 ```text
-app/
-  Bootstrap/       bootstrap aplikasi dan session
-  Config/          konfigurasi aplikasi/database
-  Database/        koneksi dan schema
-  Repositories/    akses data terpusat
-  Support/         helper, autentikasi, enkripsi
-  Views/           template publik dan admin
-admin/             halaman dashboard admin
+config.php         koneksi MySQL, session, helper
+header.php         layout toko
+footer.php         penutup layout toko
+index.php          katalog
+product.php        detail produk
+cart.php           keranjang
+checkout.php       pemesanan
+orders.php         daftar pesanan
+order_detail.php   status pesanan
+payment.php        pembayaran
+chat.php           chat
+login.php          masuk
+register.php       daftar
+logout.php         keluar
+pdf.php            ekspor laporan PDF
+admin/             halaman admin
 assets/            CSS dan gambar
-api/               router serverless opsional
 ```
 
-`config.php` adalah compatibility bootstrap tipis untuk mempertahankan URL lama. Semua halaman memuat bootstrap tunggal melalui file tersebut.
+Semua halaman memuat `config.php`. Database tetap MySQL `sanggar_tresno` yang sudah ada. Aplikasi tidak membuat database baru dan tidak mengubah tabel.
 
 ## Konfigurasi
 
-Salin `.env.example` menjadi `.env`. Jangan commit `.env`. Generate `APP_KEY` acak dan rahasiakan. Gunakan HTTPS di production.
-
-Database lokal menggunakan MySQL XAMPP. `DATABASE_URL` dapat dipakai untuk provider MySQL-compatible seperti TiDB Cloud.
-
-## Vercel + TiDB
-
-Bisa secara teknis, dengan batasan penting:
-
-1. TiDB Cloud kompatibel dengan MySQL/PDO. Gunakan host, port, database, username, password, dan TLS dari TiDB Cloud. Set `DB_SSL=true` bila provider mewajibkan TLS.
-2. Vercel tidak menyediakan runtime PHP resmi seperti Apache/PHP-FPM. PHP perlu runtime komunitas/custom. Uji seluruh route, upload, rewrite, dan extension `pdo_mysql` sebelum production.
-3. Vercel bersifat serverless/stateless. Session file lokal, SQLite lokal, dan file upload lokal tidak boleh dianggap persisten.
-4. Gunakan session eksternal/database-backed, object storage untuk upload, dan TiDB sebagai database utama. Set `DB_REQUIRE=true` di production agar fallback SQLite tidak dipakai.
-5. Untuk aplikasi PHP server-rendered dengan session admin, pilihan lebih stabil: Railway, Render, Fly.io, atau VPS PHP-FPM. Vercel lebih cocok setelah aplikasi diubah menjadi API/serverless atau frontend terpisah.
-
-Checklist production:
-
-- `APP_ENV=production`
-- `DB_REQUIRE=true`
-- `APP_KEY` unik, panjang, rahasia
-- `DB_SSL=true` sesuai konfigurasi TiDB
-- HTTPS aktif
-- installer dinonaktifkan/dihapus
-- backup database aktif
-- session tidak memakai filesystem ephemeral
-- semua route PHP diuji setelah deploy
+File `.env` menyimpan `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_PORT`, dan `APP_KEY`. Jangan commit `.env`. `APP_KEY` dipakai untuk mengenkripsi isi chat.
