@@ -9,6 +9,29 @@ define('APP_BOOTSTRAPPED', true);
 
 date_default_timezone_set('Asia/Jakarta');
 
+if (!function_exists('str_contains')) {
+    function str_contains(string $haystack, string $needle): bool
+    {
+        return $needle === '' || strpos($haystack, $needle) !== false;
+    }
+}
+if (!function_exists('str_starts_with')) {
+    function str_starts_with(string $haystack, string $needle): bool
+    {
+        return $needle === '' || strncmp($haystack, $needle, strlen($needle)) === 0;
+    }
+}
+if (!function_exists('str_ends_with')) {
+    function str_ends_with(string $haystack, string $needle): bool
+    {
+        if ($needle === '') {
+            return true;
+        }
+        $length = strlen($needle);
+        return substr($haystack, -$length) === $needle;
+    }
+}
+
 function load_env(string $path): void
 {
     if (!is_file($path)) {
@@ -27,7 +50,8 @@ function load_env(string $path): void
         $key = trim($key);
         $value = trim($value);
         if ((str_starts_with($value, '"') && str_ends_with($value, '"')) ||
-            (str_starts_with($value, "'") && str_ends_with($value, "'"))) {
+            (str_starts_with($value, "'") && str_ends_with($value, "'"))
+        ) {
             $value = substr($value, 1, -1);
         }
         if ($value !== '' && !array_key_exists($key, $_ENV) && !array_key_exists($key, $_SERVER)) {
@@ -40,17 +64,26 @@ function load_env(string $path): void
 
 load_env(__DIR__ . DIRECTORY_SEPARATOR . '.env');
 
+function is_infinityfree(): bool
+{
+    $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? ''));
+    return str_contains($host, 'fwh.is')
+        || str_contains($host, 'infinityfreeapp.com')
+        || str_contains($host, 'epizy.com')
+        || str_contains($host, 'rf.gd');
+}
+
 if (!defined('DB_HOST')) {
-    define('DB_HOST', '127.0.0.1');
+    define('DB_HOST', is_infinityfree() ? 'localhost' : '127.0.0.1');
 }
 if (!defined('DB_NAME')) {
-    define('DB_NAME', 'sanggar_tresno');
+    define('DB_NAME', is_infinityfree() ? 'if0_43557878_db_sanggarkresno' : 'sanggar_kresno');
 }
 if (!defined('DB_USER')) {
-    define('DB_USER', 'root');
+    define('DB_USER', is_infinityfree() ? 'if0_43557878' : 'root');
 }
 if (!defined('DB_PASS')) {
-    define('DB_PASS', '');
+    define('DB_PASS', is_infinityfree() ? 'SanggarKresno22' : '');
 }
 if (!defined('DB_PORT')) {
     define('DB_PORT', '3306');
@@ -74,11 +107,17 @@ function db(): PDO
         return $connection;
     }
 
-    $host = getenv('DB_HOST') ?: DB_HOST;
-    $name = getenv('DB_NAME') ?: DB_NAME;
-    $user = getenv('DB_USER') ?: DB_USER;
-    $pass = getenv('DB_PASS') !== false ? getenv('DB_PASS') : DB_PASS;
-    $port = getenv('DB_PORT') ?: DB_PORT;
+    $host = env_value('DB_HOST', DB_HOST);
+    $name = env_value('DB_NAME', DB_NAME);
+    $user = env_value('DB_USER', DB_USER);
+    $pass = env_value('DB_PASS', DB_PASS);
+    $port = env_value('DB_PORT', DB_PORT);
+
+    // InfinityFree only accepts MySQL from the website via localhost.
+    // sql211.infinityfree.com is for phpMyAdmin / remote clients.
+    if (is_infinityfree() && $host !== '' && $host !== 'localhost') {
+        $host = 'localhost';
+    }
 
     $dbUrl = getenv('DATABASE_URL');
     if ($dbUrl) {
@@ -109,7 +148,10 @@ function db(): PDO
         );
         return $connection;
     } catch (Throwable $e) {
-        throw new RuntimeException('Koneksi MySQL gagal. Pastikan MySQL XAMPP aktif dan database sanggar_tresno tersedia.', 0, $e);
+        $detail = is_infinityfree()
+            ? ' Host ' . $host . ', database ' . $name . ', user ' . $user . '. ' . $e->getMessage()
+            : '';
+        throw new RuntimeException('Koneksi MySQL gagal.' . $detail, 0, $e);
     }
 }
 
@@ -228,8 +270,18 @@ function indo_date(string $dateStr, bool $withDay = true): string
     }
     $days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
     $months = [
-        1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
-        7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+        1 => 'Jan',
+        2 => 'Feb',
+        3 => 'Mar',
+        4 => 'Apr',
+        5 => 'Mei',
+        6 => 'Jun',
+        7 => 'Jul',
+        8 => 'Agu',
+        9 => 'Sep',
+        10 => 'Okt',
+        11 => 'Nov',
+        12 => 'Des',
     ];
     $dayName = $days[(int) date('w', $timestamp)];
     $dayNum = date('d', $timestamp);
@@ -659,9 +711,9 @@ function midtrans_signature_valid(array $notification): bool
     $expected = hash(
         'sha512',
         (string) ($notification['order_id'] ?? '')
-        . (string) ($notification['status_code'] ?? '')
-        . (string) ($notification['gross_amount'] ?? '')
-        . $serverKey
+            . (string) ($notification['status_code'] ?? '')
+            . (string) ($notification['gross_amount'] ?? '')
+            . $serverKey
     );
     return hash_equals($expected, $given);
 }

@@ -12,8 +12,11 @@ final class SimplePdf
 
     private float $y = 800.0;
 
-    public function __construct(private readonly string $title = 'Laporan')
+    private string $title;
+
+    public function __construct(string $title = 'Laporan')  
     {
+        $this->title = $title;
         $this->newPage();
     }
 

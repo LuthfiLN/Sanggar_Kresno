@@ -4,6 +4,16 @@ declare(strict_types=1);
 
 require __DIR__ . '/config.php';
 
+set_exception_handler(static function (Throwable $exception): void {
+    http_response_code(500);
+    $message = $exception->getMessage();
+    echo '<!doctype html><meta charset="utf-8"><title>Error</title>';
+    echo '<pre style="font-family:sans-serif;padding:24px;white-space:pre-wrap">';
+    echo htmlspecialchars($message, ENT_QUOTES, 'UTF-8');
+    echo '</pre>';
+    exit;
+});
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') === 'add') {
     verify_csrf();
     $productId = filter_var($_POST['product_id'] ?? null, FILTER_VALIDATE_INT);
