@@ -10,8 +10,9 @@ $greeting = greeting_time();
 $todayStr = indo_date(date('Y-m-d'));
 
 $nextBatch = $pdo->query("SELECT MIN(delivery_date) FROM orders WHERE status <> 'cancelled' AND delivery_date >= CURDATE()")->fetchColumn();
+$latestBatch = $pdo->query("SELECT MAX(delivery_date) FROM orders WHERE status <> 'cancelled'")->fetchColumn();
 $requestedBatch = trim((string) ($_GET['batch'] ?? ''));
-$batchDate = DateTimeImmutable::createFromFormat('!Y-m-d', $requestedBatch ?: (string) ($nextBatch ?: date('Y-m-d', strtotime('+3 days'))));
+$batchDate = DateTimeImmutable::createFromFormat('!Y-m-d', $requestedBatch ?: (string) ($nextBatch ?: ($latestBatch ?: date('Y-m-d', strtotime('+3 days')))));
 
 if (!$batchDate) {
     $batchDate = min_preorder_datetime();
@@ -38,6 +39,20 @@ $orders = $ordersQuery->fetchAll();
 $productionQuery = $pdo->prepare("SELECT p.name, p.category, SUM(oi.quantity) AS quantity FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN products p ON p.id = oi.product_id WHERE o.delivery_date = ? AND o.payment_status IN ('dp_paid', 'paid') AND o.status IN ('pending', 'processing') GROUP BY p.id, p.name, p.category ORDER BY quantity DESC");
 $productionQuery->execute([$batch]);
 $productionItems = $productionQuery->fetchAll();
+
+$monthStart = new DateTimeImmutable('first day of this month');
+$monthStartSql = $monthStart->modify('-5 months')->format('Y-m-01');
+$monthlyQuery = $pdo->prepare("SELECT
+    DATE_FORMAT(created_at, '%Y-%m-01') AS month_key,
+    COUNT(*) AS total_orders,
+    COALESCE(SUM(CASE WHEN payment_status IN ('dp_paid', 'paid') THEN dp_amount ELSE 0 END), 0) AS cash_received,
+    COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN 0 ELSE GREATEST((total + shipping_fee) - dp_amount, 0) END), 0) AS remaining_bill
+FROM orders
+WHERE created_at >= ? AND status <> 'cancelled'
+GROUP BY DATE_FORMAT(created_at, '%Y-%m-01')
+ORDER BY month_key DESC");
+$monthlyQuery->execute([$monthStartSql]);
+$monthlyRows = $monthlyQuery->fetchAll();
 
 $pageTitle = 'Ringkasan Batch';
 $adminActive = 'overview';
@@ -85,6 +100,28 @@ require __DIR__ . '/header.php';
             <span class="stat-label">Sisa tagihan</span>
             <h2 class="stat-number"><?= rupiah($batchStats['remaining_bill']) ?></h2>
             <small class="stat-meta">Belum dibayar, belum masuk omzet</small>
+        </div>
+    </section>
+
+    <section class="panel admin-panel-box monthly-summary-panel">
+        <div class="panel-header-row">
+            <div>
+                <h2>Ringkasan 6 Bulan Terakhir</h2>
+                <small class="panel-sub">Berdasarkan tanggal pesanan dibuat. Pesanan dibatalkan tidak dihitung.</small>
+            </div>
+        </div>
+        <div class="monthly-summary-grid">
+            <?php if (!$monthlyRows): ?>
+                <p class="empty-hint-text">Belum ada data pesanan.</p>
+            <?php endif; ?>
+            <?php foreach ($monthlyRows as $monthly): ?>
+                <div class="monthly-summary-card">
+                    <strong><?= e(indo_date($monthly['month_key'], false)) ?></strong>
+                    <span><?= (int) $monthly['total_orders'] ?> pesanan</span>
+                    <small>Kas masuk: <?= rupiah($monthly['cash_received']) ?></small>
+                    <small>Sisa: <?= rupiah($monthly['remaining_bill']) ?></small>
+                </div>
+            <?php endforeach; ?>
         </div>
     </section>
 
@@ -161,7 +198,7 @@ require __DIR__ . '/header.php';
                             <strong>Negosiasi ongkir: <?= $unreadChatCount ?> percakapan menunggu</strong>
                             <p>Tanggapi pertanyaan ongkir dan sepakati jadwal pengiriman.</p>
                         </div>
-                        <a class="button button-solid-black button-small" href="<?= e(app_url('chat.php')) ?>">Buka
+                        <a class="button button-solid-black button-small" href="<?= e(app_url('pesan.php')) ?>">Buka
                             inbox negosiasi</a>
                     </div>
                 </div>

@@ -1,0 +1,5 @@
+{
+    "require": {
+        "sawirricardo/midtrans-api": "^1.0"
+    }
+}

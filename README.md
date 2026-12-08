@@ -39,7 +39,7 @@ orders.php         daftar pesanan
 order_detail.php   status pesanan
 payment.php        pembayaran Midtrans Snap
 midtrans_notify.php webhook status pembayaran
-chat.php           chat
+pesan.php           chat
 login.php          masuk
 register.php       daftar
 logout.php         keluar

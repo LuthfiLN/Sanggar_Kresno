@@ -15,7 +15,7 @@ $currentNav = $currentNav ?? '';
         <div class="footer-links">
             <a href="<?= e(app_url('index.php#cara-pesan')) ?>">Syarat pre-order</a>
             <span>/</span>
-            <a href="<?= e(app_url('chat.php')) ?>">Hubungi kami</a>
+            <a href="<?= e(app_url('pesan.php')) ?>">Hubungi kami</a>
         </div>
     </div>
 </footer>
@@ -54,7 +54,7 @@ $currentNav = $currentNav ?? '';
         </svg>
         <span>Dashboard</span>
     </a>
-    <a href="<?= e(app_url('chat.php')) ?>" class="mobile-nav-item <?= $currentNav === 'chat' ? 'is-active' : '' ?>">
+    <a href="<?= e(app_url('pesan.php')) ?>" class="mobile-nav-item <?= $currentNav === 'chat' ? 'is-active' : '' ?>">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
@@ -72,7 +72,7 @@ $currentNav = $currentNav ?? '';
         </svg>
         <span>Pesanan</span>
     </a>
-    <a href="<?= e(app_url('chat.php')) ?>" class="mobile-nav-item <?= $currentNav === 'chat' ? 'is-active' : '' ?>">
+    <a href="<?= e(app_url('pesan.php')) ?>" class="mobile-nav-item <?= $currentNav === 'chat' ? 'is-active' : '' ?>">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>

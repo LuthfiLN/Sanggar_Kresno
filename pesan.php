@@ -7,7 +7,15 @@ $user = require_login();
 $isAdmin = $user['role'] === 'admin';
 $pdo = db();
 
-$selectedOrder = $isAdmin ? filter_var($_GET['order'] ?? null, FILTER_VALIDATE_INT) : filter_var($_GET['order'] ?? null, FILTER_VALIDATE_INT);
+$selectedOrder = filter_var($_GET['order'] ?? null, FILTER_VALIDATE_INT);
+if (!$selectedOrder && $isAdmin) {
+    $customerFilter = filter_var($_GET['customer'] ?? null, FILTER_VALIDATE_INT);
+    if ($customerFilter) {
+        $customerOrderQuery = $pdo->prepare('SELECT id FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 1');
+        $customerOrderQuery->execute([$customerFilter]);
+        $selectedOrder = (int) ($customerOrderQuery->fetchColumn() ?: 0);
+    }
+}
 $orders = [];
 $order = null;
 $customer = null;
@@ -39,6 +47,10 @@ if ($isAdmin) {
     $orders->execute([$user['id']]);
     $orders = $orders->fetchAll();
 
+    if (!$selectedOrder && $orders) {
+        $selectedOrder = (int) $orders[0]['id'];
+    }
+
     foreach ($orders as $o) {
         if ((int) $o['id'] === $selectedOrder) {
             $order = $o;
@@ -49,28 +61,49 @@ if ($isAdmin) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    verify_csrf();
     $action = $_POST['action'] ?? 'send_message';
+    $postedOrderId = (int) ($_POST['order_id'] ?? 0);
 
-    if ($action === 'send_message') {
-        $body = trim((string) ($_POST['body'] ?? ''));
-        $targetOrder = filter_var($_POST['order_id'] ?? null, FILTER_VALIDATE_INT);
+    try {
+        verify_csrf();
 
-        if ($body !== '' && strlen($body) <= 2000 && $targetOrder) {
-            $targetOrderOwner = null;
-            $ownerCheck = $pdo->prepare('SELECT user_id FROM orders WHERE id = ?');
-            $ownerCheck->execute([$targetOrder]);
-            $row = $ownerCheck->fetch();
-            if ($row) {
-                $targetOrderOwner = (int) $row['user_id'];
+        if ($action === 'send_message') {
+            $body = trim((string) ($_POST['body'] ?? ''));
+            $targetOrder = filter_var($_POST['order_id'] ?? null, FILTER_VALIDATE_INT);
+
+            if ($body === '' || strlen($body) > 2000 || !$targetOrder) {
+                set_flash('error', 'Pesan wajib diisi dan maksimal 2.000 karakter.');
+            } else {
+                $ownerCheck = $pdo->prepare('SELECT user_id FROM orders WHERE id = ? LIMIT 1');
+                $ownerCheck->execute([(int) $targetOrder]);
+                $targetOrderOwner = (int) ($ownerCheck->fetchColumn() ?: 0);
+
+                if (!$targetOrderOwner || (!$isAdmin && $targetOrderOwner !== (int) $user['id'])) {
+                    set_flash('error', 'Pesanan tidak ditemukan atau tidak dapat diakses.');
+                } else {
+                    // Jangan simpan plaintext. Jika enkripsi gagal, outer try/catch
+                    // membatalkan INSERT dan menampilkan pesan error yang aman.
+                    $storedBody = encrypt_message($body);
+
+                    $insert = $pdo->prepare(
+                        'INSERT INTO messages (order_id, customer_id, sender_role, body) VALUES (?, ?, ?, ?)'
+                    );
+                    $insert->execute([
+                        (int) $targetOrder,
+                        $targetOrderOwner,
+                        $isAdmin ? 'admin' : 'customer',
+                        $storedBody,
+                    ]);
+                    set_flash('success', 'Pesan berhasil dikirim.');
+                }
             }
-
-            if ($targetOrderOwner !== null) {
-                $insert = $pdo->prepare('INSERT INTO messages (order_id, customer_id, sender_role, body) VALUES (?, ?, ?, ?)');
-                $insert->execute([$targetOrder, $targetOrderOwner, $isAdmin ? 'admin' : 'customer', encrypt_message($body)]);
-            }
+            header('Location: ' . app_url('pesan.php?order=' . (int) $targetOrder));
+            exit;
         }
-        header('Location: ' . app_url('chat.php?order=' . $targetOrder));
+    } catch (Throwable $exception) {
+        error_log('Pesan POST gagal: ' . $exception->getMessage());
+        set_flash('error', 'Pesan gagal diproses. Periksa tabel messages dan koneksi database hosting.');
+        header('Location: ' . app_url('pesan.php?order=' . $postedOrderId));
         exit;
     }
 
@@ -93,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             set_flash('success', 'Ongkir berhasil diterapkan ke pesanan.');
         }
-        header('Location: ' . app_url('chat.php?order=' . $targetOrderId));
+        header('Location: ' . app_url('pesan.php?order=' . $targetOrderId));
         exit;
     }
 
@@ -116,7 +149,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             set_flash('success', 'Jadwal pengiriman pesanan #' . order_code($targetOrderId) . ' berhasil disesuaikan.');
         }
-        header('Location: ' . app_url('chat.php?order=' . $targetOrderId));
+        header('Location: ' . app_url('pesan.php?order=' . $targetOrderId));
         exit;
     }
 }
@@ -127,7 +160,12 @@ if ($selectedOrder) {
     $q->execute([$selectedOrder]);
     $messages = $q->fetchAll();
     foreach ($messages as &$message) {
-        $message['body'] = decrypt_message((string) $message['body']);
+        try {
+            $message['body'] = decrypt_message((string) ($message['body'] ?? ''));
+        } catch (Throwable $exception) {
+            error_log('Pesan tidak dapat ditampilkan: ' . $exception->getMessage());
+            $message['body'] = '[Pesan tidak dapat ditampilkan]';
+        }
     }
     unset($message);
 }
@@ -172,11 +210,11 @@ if ($isAdmin) {
                 <?php foreach ($orders as $oItem): ?>
                 <?php $isAct = ((int) $oItem['id'] === $selectedOrder); ?>
                 <a class="thread-user-item <?= $isAct ? 'is-active' : '' ?>"
-                    href="<?= e(app_url('chat.php?order=' . (int) $oItem['id'])) ?>">
+                    href="<?= e(app_url('pesan.php?order=' . (int) $oItem['id'])) ?>">
                     <div class="thread-user-avatar"><?= strtoupper(substr($oItem['customer_name'], 0, 1)) ?></div>
                     <div class="thread-user-text">
                         <strong class="user-item-name">#<?= e(order_code($oItem)) ?></strong>
-                        <small><?= e($oItem['customer_name']) ?> &bull; <?= e($oItem['customer_email']) ?></small>
+                        <small><?= e($oItem['customer_name']) ?></small>
                         <?php if ($oItem['latest_message']): ?>
                         <span class="thread-time"><?= date('d M, H:i', strtotime($oItem['latest_message'])) ?></span>
                         <?php endif; ?>
@@ -257,7 +295,7 @@ if ($isAdmin) {
                 <?php endforeach; ?>
             </div>
 
-            <form class="chat-compose-form" method="post" action="<?= e(app_url('chat.php')) ?>">
+            <form class="chat-compose-form" method="post" action="<?= e(app_url('pesan.php')) ?>">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="send_message">
                 <input type="hidden" name="order_id" value="<?= (int) $selectedOrder ?>">

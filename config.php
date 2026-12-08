@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+$autoload = __DIR__ . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
+if (is_file($autoload)) {
+    require_once $autoload;
+}
+
 if (defined('APP_BOOTSTRAPPED')) {
     return;
 }
@@ -74,7 +79,7 @@ function is_infinityfree(): bool
 }
 
 if (!defined('DB_HOST')) {
-    define('DB_HOST', is_infinityfree() ? 'localhost' : '127.0.0.1');
+    define('DB_HOST', is_infinityfree() ? 'sql211.infinityfree.com' : '127.0.0.1');
 }
 if (!defined('DB_NAME')) {
     define('DB_NAME', is_infinityfree() ? 'if0_43557878_db_sanggarkresno' : 'sanggar_kresno');
@@ -113,10 +118,18 @@ function db(): PDO
     $pass = env_value('DB_PASS', DB_PASS);
     $port = env_value('DB_PORT', DB_PORT);
 
-    // InfinityFree only accepts MySQL from the website via localhost.
-    // sql211.infinityfree.com is for phpMyAdmin / remote clients.
-    if (is_infinityfree() && $host !== '' && $host !== 'localhost') {
-        $host = 'localhost';
+    // Use the database hostname shown in the InfinityFree MySQL Databases panel.
+
+    if (is_infinityfree() && $host === 'localhost') {
+        $host = 'sql211.infinityfree.com';
+    }
+
+    if (is_infinityfree() && $host === '127.0.0.1') {
+        $host = 'sql211.infinityfree.com';
+    }
+
+    if (is_infinityfree() && $host === '') {
+        $host = 'sql211.infinityfree.com';
     }
 
     $dbUrl = getenv('DATABASE_URL');
@@ -353,7 +366,8 @@ function require_admin(): array
 
 function message_key(): string
 {
-    $key = getenv('APP_KEY') ?: '';
+    // InfinityFree can disable putenv(), so getenv() may miss values loaded into $_ENV.
+    $key = env_value('APP_KEY');
     if ($key === '') {
         throw new RuntimeException('APP_KEY belum dikonfigurasi.');
     }
@@ -362,33 +376,73 @@ function message_key(): string
 
 function encrypt_message(string $plaintext): string
 {
-    $iv = random_bytes(12);
-    $tag = '';
-    $ciphertext = openssl_encrypt($plaintext, 'aes-256-gcm', message_key(), OPENSSL_RAW_DATA, $iv, $tag);
-    if ($ciphertext === false) {
-        throw new RuntimeException('Pesan gagal dienkripsi.');
+    // AES-256-CBC + HMAC is supported by older InfinityFree/OpenSSL builds.
+    $key = message_key();
+    $ivLength = openssl_cipher_iv_length('aes-256-cbc');
+    if ($ivLength === false || !function_exists('openssl_encrypt')) {
+        throw new RuntimeException('OpenSSL AES-256-CBC tidak tersedia di hosting.');
     }
-    return 'v1.' . base64_encode($iv . $tag . $ciphertext);
+
+    $iv = random_bytes($ivLength);
+    $ciphertext = openssl_encrypt($plaintext, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv);
+    if ($ciphertext === false) {
+        throw new RuntimeException('Pesan gagal dienkripsi dengan AES-256-CBC.');
+    }
+
+    $mac = hash_hmac('sha256', $iv . $ciphertext, $key, true);
+    return 'v2.' . base64_encode($iv . $mac . $ciphertext);
 }
 
 function decrypt_message(string $stored): string
 {
-    if (!str_starts_with($stored, 'v1.')) {
+    // Pesan lama yang tersimpan tanpa enkripsi tetap ditampilkan.
+    // Fungsi ini tidak boleh melempar exception karena dipanggil saat halaman dibuka.
+    if (!str_starts_with($stored, 'v1.') && !str_starts_with($stored, 'v2.')) {
         return $stored;
     }
-    $raw = base64_decode(substr($stored, 3), true);
-    if ($raw === false || strlen($raw) < 28) {
-        return '[Pesan tidak dapat dibaca]';
+
+    try {
+        $key = message_key();
+
+        if (str_starts_with($stored, 'v1.')) {
+            $raw = base64_decode(substr($stored, 3), true);
+            if ($raw === false || strlen($raw) < 28 || !function_exists('openssl_decrypt')) {
+                return '[Pesan terenkripsi tidak dapat dibaca]';
+            }
+            $plaintext = openssl_decrypt(
+                substr($raw, 28),
+                'aes-256-gcm',
+                $key,
+                OPENSSL_RAW_DATA,
+                substr($raw, 0, 12),
+                substr($raw, 12, 16)
+            );
+            return $plaintext === false ? '[Pesan terenkripsi tidak dapat dibaca]' : $plaintext;
+        }
+
+        $raw = base64_decode(substr($stored, 3), true);
+        if ($raw === false || !function_exists('openssl_cipher_iv_length') || !function_exists('openssl_decrypt')) {
+            return '[Pesan terenkripsi tidak dapat dibaca]';
+        }
+        $ivLength = openssl_cipher_iv_length('aes-256-cbc');
+        if ($ivLength === false || strlen($raw) <= $ivLength + 32) {
+            return '[Pesan terenkripsi tidak dapat dibaca]';
+        }
+
+        $iv = substr($raw, 0, $ivLength);
+        $mac = substr($raw, $ivLength, 32);
+        $ciphertext = substr($raw, $ivLength + 32);
+        $expectedMac = hash_hmac('sha256', $iv . $ciphertext, $key, true);
+        if (!hash_equals($expectedMac, $mac)) {
+            return '[Pesan terenkripsi tidak dapat dibaca]';
+        }
+
+        $plaintext = openssl_decrypt($ciphertext, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv);
+        return $plaintext === false ? '[Pesan terenkripsi tidak dapat dibaca]' : $plaintext;
+    } catch (Throwable $exception) {
+        error_log('Dekripsi pesan gagal: ' . $exception->getMessage());
+        return '[Pesan terenkripsi tidak dapat dibaca]';
     }
-    $plaintext = openssl_decrypt(
-        substr($raw, 28),
-        'aes-256-gcm',
-        message_key(),
-        OPENSSL_RAW_DATA,
-        substr($raw, 0, 12),
-        substr($raw, 12, 16)
-    );
-    return $plaintext === false ? '[Pesan tidak dapat dibaca]' : $plaintext;
 }
 
 function find_active_product(int $id): ?array
@@ -642,7 +696,7 @@ function midtrans_create_snap(array $order, array $customer, bool $forceNew = fa
     $name = trim((string) ($customer['name'] ?? $order['recipient_name'] ?? 'Pelanggan'));
     $parts = preg_split('/\s+/', $name) ?: ['Pelanggan'];
     $first = array_shift($parts) ?: 'Pelanggan';
-    $appUrl = rtrim(env_value('APP_URL', 'http://localhost/Sanggar_Tresno'), '/');
+    $appUrl = rtrim(env_value('APP_URL', 'http://localhost/Sanggar_Kresno'), '/');
 
     $payload = [
         'transaction_details' => [
@@ -665,40 +719,104 @@ function midtrans_create_snap(array $order, array $customer, bool $forceNew = fa
         ],
     ];
 
-    $ch = curl_init(midtrans_api_base() . '/snap/v1/transactions');
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HTTPHEADER => [
-            'Content-Type: application/json',
-            'Accept: application/json',
-            'Authorization: Basic ' . base64_encode($serverKey . ':'),
-        ],
-        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
-        CURLOPT_TIMEOUT => 20,
-    ]);
-    $raw = curl_exec($ch);
-    $errno = curl_errno($ch);
-    $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    if (!class_exists('Sawirricardo\\Midtrans\\Midtrans')) {
+        throw new RuntimeException('Dependency Midtrans belum tersedia. Jalankan composer install.');
+    }
 
-    if ($errno !== 0 || !is_string($raw)) {
-        throw new RuntimeException('Tidak terhubung ke Midtrans. Periksa internet server.');
+    try {
+        $client = \Sawirricardo\Midtrans\Midtrans::make(
+            $serverKey,
+            midtrans_client_key(),
+            midtrans_is_production(),
+            true,
+            true
+        );
+        $snapToken = $client->snap()->create(
+            new \Sawirricardo\Midtrans\Dto\TransactionDto($payload)
+        );
+    } catch (Throwable $exception) {
+        throw new RuntimeException('Gagal membuat transaksi Midtrans: ' . $exception->getMessage(), 0, $exception);
     }
-    $data = json_decode($raw, true);
-    if ($status >= 400 || !is_array($data) || empty($data['token'])) {
-        $message = is_array($data)
-            ? (string) ($data['error_messages'][0] ?? $data['status_message'] ?? 'Gagal membuat transaksi.')
-            : 'Gagal membuat transaksi.';
-        throw new RuntimeException($message);
+
+    if (!$snapToken || empty($snapToken->token)) {
+        throw new RuntimeException('Midtrans tidak mengembalikan token pembayaran.');
     }
+    $data = [
+        'token' => (string) $snapToken->token,
+        'redirect_url' => (string) ($snapToken->redirect_url ?? ''),
+    ];
+    $raw = json_encode($data, JSON_UNESCAPED_UNICODE);
     $data['charge_key'] = midtrans_charge_key($order);
     $data['expires_at'] = time() + (23 * 3600);
+
+    $paymentStage = $isDp ? 'dp' : 'pelunasan';
+    $paymentQuery = db()->prepare(
+        "INSERT INTO payments
+            (order_id, midtrans_order_id, snap_token, payment_stage, gross_amount, transaction_status, raw_response)
+         VALUES (?, ?, ?, ?, ?, 'pending', ?)
+         ON DUPLICATE KEY UPDATE
+            order_id = VALUES(order_id),
+            snap_token = VALUES(snap_token),
+            payment_stage = VALUES(payment_stage),
+            gross_amount = VALUES(gross_amount),
+            raw_response = VALUES(raw_response)"
+    );
+    $paymentQuery->execute([
+        (int) $order['id'],
+        (string) $payload['transaction_details']['order_id'],
+        (string) $data['token'],
+        $paymentStage,
+        $gross,
+        (string) $raw,
+    ]);
+
     file_put_contents(
         midtrans_snap_cache_path((int) $order['id']),
         json_encode($data, JSON_UNESCAPED_UNICODE)
     );
     return $data;
+}
+
+function midtrans_sync_payment_status(int $orderId): bool
+{
+    $pdo = db();
+    $query = $pdo->prepare(
+        'SELECT * FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1'
+    );
+    $query->execute([$orderId]);
+    $payment = $query->fetch();
+    if (!$payment || empty($payment['midtrans_order_id']) || midtrans_server_key() === '') {
+        return false;
+    }
+
+    if (!class_exists('Sawirricardo\\Midtrans\\Midtrans')) {
+        return false;
+    }
+
+    try {
+        $client = \Sawirricardo\Midtrans\Midtrans::make(
+            midtrans_server_key(),
+            midtrans_client_key(),
+            midtrans_is_production(),
+            true,
+            true
+        );
+        $statusDto = $client->payment()->status((string) $payment['midtrans_order_id']);
+        $notification = json_decode(json_encode($statusDto), true);
+    } catch (Throwable) {
+        return false;
+    }
+    if (!is_array($notification) || empty($notification['transaction_status'])) {
+        return false;
+    }
+    $gross = (int) round((float) ($notification['gross_amount'] ?? 0));
+    return apply_midtrans_payment(
+        (string) ($notification['order_id'] ?? $payment['midtrans_order_id']),
+        (string) $notification['transaction_status'],
+        (string) ($notification['fraud_status'] ?? ''),
+        $gross,
+        $notification
+    );
 }
 
 function midtrans_signature_valid(array $notification): bool
@@ -718,60 +836,112 @@ function midtrans_signature_valid(array $notification): bool
     return hash_equals($expected, $given);
 }
 
-function apply_midtrans_payment(string $midtransOrderId, string $transactionStatus, string $fraudStatus, int $grossAmount): bool
-{
+function apply_midtrans_payment(
+    string $midtransOrderId,
+    string $transactionStatus,
+    string $fraudStatus,
+    int $grossAmount,
+    array $notification = []
+): bool {
     $transactionStatus = strtolower(trim($transactionStatus));
     $fraudStatus = strtolower(trim($fraudStatus));
 
-    if (!preg_match('/^(SR-\d{6}-(\d+))-(DP|LUNAS)-(\d+)-([a-f0-9]{6})$/i', $midtransOrderId, $match)) {
-        error_log('Midtrans payment rejected: invalid order_id format ' . $midtransOrderId);
-        return false;
-    }
-    $orderCode = $match[1];
-    $localId = (int) $match[2];
-    $kind = strtoupper($match[3]);
-    if ($grossAmount !== (int) $match[4]) {
-        error_log('Midtrans payment rejected: gross amount mismatch for ' . $midtransOrderId);
+    $pdo = db();
+    $query = $pdo->prepare(
+        'SELECT
+            p.id AS payment_id,
+            p.order_id AS local_order_id,
+            p.midtrans_order_id,
+            p.payment_stage,
+            p.gross_amount AS recorded_gross_amount,
+            p.transaction_status AS recorded_transaction_status,
+            o.id AS order_id,
+            o.payment_status AS order_payment_status,
+            o.status AS order_status
+         FROM payments p
+         INNER JOIN orders o ON o.id = p.order_id
+         WHERE p.midtrans_order_id = ?
+         LIMIT 1'
+    );
+    $query->execute([$midtransOrderId]);
+    $payment = $query->fetch();
+
+    if (!$payment) {
+        error_log('Midtrans payment rejected: payment not found for ' . $midtransOrderId);
         return false;
     }
 
-    $pdo = db();
-    $query = $pdo->prepare('SELECT * FROM orders WHERE id = ? LIMIT 1');
-    $query->execute([$localId]);
-    $order = $query->fetch();
-    if (!$order || order_code($order) !== $orderCode) {
-        error_log('Midtrans payment rejected: order not found for ' . $midtransOrderId);
+    $orderId = (int) $payment['local_order_id'];
+    $expectedAmount = (int) round((float) $payment['recorded_gross_amount']);
+    if ($expectedAmount !== $grossAmount) {
+        error_log(
+            'Midtrans payment rejected: gross amount mismatch for '
+            . $midtransOrderId
+            . ' expected=' . $expectedAmount
+            . ' received=' . $grossAmount
+        );
         return false;
     }
-    $localId = (int) $order['id'];
-    if ((int) round(order_amount_due($order)) !== $grossAmount) {
-        return false;
-    }
-    if ($kind === 'DP' && $order['payment_status'] !== 'unpaid') {
-        return $order['payment_status'] === 'dp_paid' || $order['payment_status'] === 'paid';
-    }
-    if ($kind === 'LUNAS' && $order['payment_status'] === 'paid') {
-        return true;
-    }
-    if ($kind === 'LUNAS' && $order['payment_status'] !== 'dp_paid') {
-        return false;
-    }
+
+    $paymentUpdate = $pdo->prepare(
+        'UPDATE payments
+         SET transaction_status = ?, payment_method = ?, transaction_time = ?, raw_response = ?
+         WHERE midtrans_order_id = ?'
+    );
+    $paymentUpdate->execute([
+        $transactionStatus,
+        (string) ($notification['payment_type'] ?? ''),
+        !empty($notification['settlement_time'])
+            ? date('Y-m-d H:i:s', strtotime((string) $notification['settlement_time']))
+            : null,
+        json_encode($notification, JSON_UNESCAPED_UNICODE),
+        $midtransOrderId,
+    ]);
 
     $paid = in_array($transactionStatus, ['settlement', 'capture'], true)
-        && ($transactionStatus !== 'capture' || $fraudStatus === '' || $fraudStatus === 'accept');
+        && ($transactionStatus !== 'capture'
+            || $fraudStatus === ''
+            || $fraudStatus === 'accept');
     if (!$paid) {
-        return false;
+        return true;
     }
 
-    if ($kind === 'DP') {
-        $update = $pdo->prepare("UPDATE orders SET payment_status = 'dp_paid', status = CASE WHEN status IN ('pending', 'cancelled') THEN 'processing' ELSE status END WHERE id = ? AND payment_status = 'unpaid'");
+    if ($payment['payment_stage'] === 'dp') {
+        $update = $pdo->prepare(
+            "UPDATE orders
+             SET payment_status = 'dp_paid',
+                 status = CASE
+                     WHEN status IN ('pending', 'cancelled') THEN 'processing'
+                     ELSE status
+                 END
+             WHERE id = ?
+               AND payment_status = 'unpaid'"
+        );
     } else {
-        $update = $pdo->prepare("UPDATE orders SET payment_status = 'paid', status = CASE WHEN status IN ('pending', 'cancelled') THEN 'processing' ELSE status END WHERE id = ? AND payment_status = 'dp_paid'");
+        $update = $pdo->prepare(
+            "UPDATE orders
+             SET payment_status = 'paid',
+                 status = CASE
+                     WHEN status IN ('pending', 'cancelled') THEN 'processing'
+                     ELSE status
+                 END
+             WHERE id = ?
+               AND payment_status = 'dp_paid'"
+        );
     }
-    $update->execute([$localId]);
-    if ($update->rowCount() !== 1) {
-        error_log('Midtrans payment rejected: status update affected no order for ' . $midtransOrderId);
-        return false;
+
+    $update->execute([$orderId]);
+    if ($update->rowCount() === 1) {
+        return true;
     }
-    return true;
+
+    $check = $pdo->prepare(
+        'SELECT payment_status FROM orders WHERE id = ? LIMIT 1'
+    );
+    $check->execute([$orderId]);
+    $currentStatus = $check->fetchColumn();
+
+    return $payment['payment_stage'] === 'dp'
+        ? $currentStatus === 'dp_paid' || $currentStatus === 'paid'
+        : $currentStatus === 'paid';
 }

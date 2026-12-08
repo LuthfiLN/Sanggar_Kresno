@@ -29,9 +29,8 @@ if ($order['payment_status'] === 'paid') {
 }
 
 $isDp = $order['payment_status'] === 'unpaid';
-$shippingAgreed = (float) ($order['shipping_fee'] ?? 0) > 0;
-if (!$isDp && !$shippingAgreed) {
-    set_flash('error', 'Pelunasan belum tersedia. Tunggu ongkir disepakati dengan admin terlebih dahulu.');
+if (!$isDp && order_amount_due($order) < 1) {
+    set_flash('error', 'Tidak ada sisa tagihan yang harus dilunasi.');
     header('Location: ' . app_url('order_detail.php?id=' . $orderId));
     exit;
 }
@@ -103,21 +102,23 @@ require __DIR__ . '/header.php';
                     <h2 class="qris-nominal"><?= rupiah($amountToPay) ?></h2>
 
                     <?php if ($snapError !== ''): ?>
-                    <p class="payment-note"><?= e($snapError) ?></p>
+                        <p class="payment-note"><?= e($snapError) ?></p>
                     <?php else: ?>
-                    <ol class="payment-steps-list">
-                        <li><span>01</span> Klik tombol bayar. Jendela Midtrans terbuka.</li>
-                        <li><span>02</span> Pilih QRIS, Virtual Account, atau e-Wallet.</li>
-                        <li><span>03</span> Bayar tepat <strong><?= rupiah($amountToPay) ?></strong>. Status berubah
-                            setelah Midtrans mengonfirmasi.</li>
-                    </ol>
-                    <button type="button" id="pay-button" class="button button-dark button-large button-full">
-                        Bayar <?= $isDp ? 'DP' : 'Pelunasan' ?> via Midtrans
-                    </button>
-                    <button type="button" id="retry-payment-button" class="button button-outline-dark button-full" hidden>
-                        Pilih metode pembayaran lain
-                    </button>
-                    <small class="qris-hint">Pembayaran diproses Midtrans. Jika gagal atau dibatalkan, pilih metode lain tanpa membuat pesanan baru.</small>
+                        <ol class="payment-steps-list">
+                            <li><span>01</span> Klik tombol bayar. Jendela Midtrans terbuka.</li>
+                            <li><span>02</span> Pilih QRIS, Virtual Account, atau e-Wallet.</li>
+                            <li><span>03</span> Bayar tepat <strong><?= rupiah($amountToPay) ?></strong>. Status berubah
+                                setelah Midtrans mengonfirmasi.</li>
+                        </ol>
+                        <button type="button" id="pay-button" class="button button-dark button-large button-full">
+                            Bayar <?= $isDp ? 'DP' : 'Pelunasan' ?>
+                        </button>
+                        <button type="button" id="retry-payment-button" class="button button-outline-dark button-full"
+                            hidden>
+                            Pilih metode pembayaran lain
+                        </button>
+                        <small class="qris-hint">Pembayaran diproses Midtrans. Jika gagal atau dibatalkan, pilih metode lain
+                            tanpa membuat pesanan baru.</small>
                     <?php endif; ?>
                 </div>
             </section>
@@ -131,10 +132,10 @@ require __DIR__ . '/header.php';
 
                 <div class="payment-items-preview">
                     <?php foreach ($items as $item): ?>
-                    <div class="payment-item-row">
-                        <span><?= e($item['product_name']) ?> &times; <?= (int) $item['quantity'] ?></span>
-                        <span><?= rupiah((float) $item['price'] * (int) $item['quantity']) ?></span>
-                    </div>
+                        <div class="payment-item-row">
+                            <span><?= e($item['product_name']) ?> &times; <?= (int) $item['quantity'] ?></span>
+                            <span><?= rupiah((float) $item['price'] * (int) $item['quantity']) ?></span>
+                        </div>
                     <?php endforeach; ?>
                 </div>
 
@@ -144,23 +145,23 @@ require __DIR__ . '/header.php';
                 </div>
 
                 <?php if (!empty($order['shipping_fee'])): ?>
-                <div class="summary-row">
-                    <span>Ongkir</span>
-                    <span><?= rupiah($order['shipping_fee']) ?></span>
-                </div>
-                <div class="summary-row summary-total">
-                    <span>Total pesanan</span>
-                    <span><?= rupiah((float) $order['total'] + (float) $order['shipping_fee']) ?></span>
-                </div>
+                    <div class="summary-row">
+                        <span>Ongkir</span>
+                        <span><?= rupiah($order['shipping_fee']) ?></span>
+                    </div>
+                    <div class="summary-row summary-total">
+                        <span>Total pesanan</span>
+                        <span><?= rupiah((float) $order['total'] + (float) $order['shipping_fee']) ?></span>
+                    </div>
                 <?php else: ?>
-                <div class="summary-row">
-                    <span>Ongkir</span>
-                    <span>Belum disepakati</span>
-                </div>
-                <div class="summary-row summary-total">
-                    <span>Total pesanan</span>
-                    <span><?= rupiah($order['total']) ?></span>
-                </div>
+                    <div class="summary-row">
+                        <span>Ongkir</span>
+                        <span>Belum disepakati</span>
+                    </div>
+                    <div class="summary-row summary-total">
+                        <span>Total pesanan</span>
+                        <span><?= rupiah($order['total']) ?></span>
+                    </div>
                 <?php endif; ?>
 
                 <div class="dp-highlight-card">
@@ -170,7 +171,7 @@ require __DIR__ . '/header.php';
                         <b class="dp-val"><?= rupiah($amountToPay) ?></b>
                     </div>
                     <?php if ($isDp): ?>
-                    <small>Sisa pelunasan selanjutnya: <?= rupiah($sisaPelunasan) ?>.</small>
+                        <small>Sisa pelunasan selanjutnya: <?= rupiah($sisaPelunasan) ?>.</small>
                     <?php endif; ?>
                 </div>
             </section>
@@ -188,7 +189,7 @@ require __DIR__ . '/header.php';
                     Pesanan
                     <?= $isDp ? 'mulai diproduksi setelah pembayaran DP terkonfirmasi' : 'akan dikirim setelah pembayaran lunas' ?>.
                 </p>
-                <a class="button button-outline button-full" href="<?= e(app_url('chat.php')) ?>">
+                <a class="button button-outline button-full" href="<?= e(app_url('pesan.php')) ?>">
                     Hubungi Admin / Chat
                 </a>
             </section>
@@ -197,29 +198,31 @@ require __DIR__ . '/header.php';
 </main>
 
 <?php if ($snapToken !== ''): ?>
-<script src="<?= e(midtrans_snap_js()) ?>" data-client-key="<?= e(midtrans_client_key()) ?>"></script>
-<script>
-document.getElementById('pay-button').addEventListener('click', function () {
-    window.snap.pay(<?= json_encode($snapToken) ?>, {
-        onSuccess: function () {
-            window.location.href = <?= json_encode(app_url('order_detail.php?id=' . (int) $orderId)) ?>;
-        },
-        onPending: function () {
-            window.location.href = <?= json_encode(app_url('order_detail.php?id=' . (int) $orderId)) ?>;
-        },
-        onError: function () {
-            document.getElementById('retry-payment-button').hidden = false;
-            alert('Pembayaran gagal diproses Midtrans. Pilih metode pembayaran lain.');
-        },
-        onClose: function () {
-            document.getElementById('retry-payment-button').hidden = false;
-        }
-    });
-});
-document.getElementById('retry-payment-button').addEventListener('click', function () {
-    window.location.href = <?= json_encode(app_url('payment.php?id=' . (int) $orderId . '&retry=' . time())) ?>;
-});
-</script>
+    <script src="<?= e(midtrans_snap_js()) ?>" data-client-key="<?= e(midtrans_client_key()) ?>"></script>
+    <script>
+        document.getElementById('pay-button').addEventListener('click', function() {
+            window.snap.pay(<?= json_encode($snapToken) ?>, {
+                onSuccess: function() {
+                    window.location.href =
+                        <?= json_encode(app_url('order_detail.php?id=' . (int) $orderId)) ?>;
+                },
+                onPending: function() {
+                    window.location.href =
+                        <?= json_encode(app_url('order_detail.php?id=' . (int) $orderId)) ?>;
+                },
+                onError: function() {
+                    document.getElementById('retry-payment-button').hidden = false;
+                    alert('Pembayaran gagal diproses Midtrans. Pilih metode pembayaran lain.');
+                },
+                onClose: function() {
+                    document.getElementById('retry-payment-button').hidden = false;
+                }
+            });
+        });
+        document.getElementById('retry-payment-button').addEventListener('click', function() {
+            window.location.href = <?= json_encode(app_url('payment.php?id=' . (int) $orderId . '&retry=' . time())) ?>;
+        });
+    </script>
 <?php endif; ?>
 
 <?php require __DIR__ . '/footer.php'; ?>

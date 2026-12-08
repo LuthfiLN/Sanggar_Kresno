@@ -21,6 +21,16 @@ if (!$order) {
 
 $items = list_order_items((int) $orderId);
 
+// Fallback jika webhook Midtrans tidak sampai ke hosting.
+if ($order['payment_status'] !== 'paid') {
+    try {
+        midtrans_sync_payment_status((int) $orderId);
+        $order = find_order_for_viewer((int) $orderId, (int) $user['id'], (string) $user['role']) ?: $order;
+    } catch (Throwable $exception) {
+        error_log('Midtrans status sync gagal: ' . $exception->getMessage());
+    }
+}
+
 $isDpPaid = in_array($order['payment_status'], ['dp_paid', 'paid'], true);
 $isFullyPaid = $order['payment_status'] === 'paid';
 
@@ -43,7 +53,8 @@ if ($isFullyPaid) {
     $paidAmount = $totalWithShipping;
 }
 $remainingAmount = max(0.0, $totalWithShipping - $paidAmount);
-$shippingAgreed = (float) ($order['shipping_fee'] ?? 0) > 0;
+$canSettle = $order['payment_status'] === 'dp_paid'
+    && $remainingAmount > 0; 
 
 $scheduledDateStr = $order['delivery_date'] ? indo_date($order['delivery_date']) : 'Belum ditentukan';
 $pageTitle = 'Status Preorder #' . $orderCode;
@@ -213,16 +224,15 @@ require __DIR__ . '/header.php';
                     href="<?= e(app_url('payment.php?id=' . (int) $order['id'])) ?>">
                     Bayar DP 50% Sekarang &rarr;
                 </a>
-                <?php elseif (!$isFullyPaid && $shippingAgreed): ?>
+                <?php elseif ($remainingAmount > 0): ?>
                 <h3 class="action-amount-large"><?= rupiah($remainingAmount) ?></h3>
-                <p class="action-desc">Sisa pelunasan produk dan ongkir sebelum kurir berangkat.</p>
+                <p class="action-desc">Sisa pelunasan produk<?= (float) ($order['shipping_fee'] ?? 0) > 0 ? ' dan ongkir' : '' ?> sebelum pesanan dikirim.</p>
+                <?php if ($canSettle): ?>
                 <a class="button button-solid-black button-full"
                     href="<?= e(app_url('payment.php?id=' . (int) $order['id'])) ?>">
                     Bayar pelunasan
                 </a>
-                <?php elseif (!$isFullyPaid): ?>
-                <h3 class="action-amount-large">Menunggu ongkir</h3>
-                <p class="action-desc">Pelunasan tersedia setelah ongkir disepakati dengan admin.</p>
+                <?php endif; ?>
                 <?php else: ?>
                 <h3 class="action-amount-large"><?= rupiah(0) ?></h3>
                 <p class="action-desc">Pembayaran sudah lunas.</p>
@@ -244,7 +254,7 @@ require __DIR__ . '/header.php';
                     <span><?= indo_date($order['created_at']) ?></span>
                 </div>
                 <div class="proof-actions">
-                        <a class="button button-outline-dark button-full button-small" href="<?= e(app_url('chat.php?order=' . (int) $order['id'])) ?>">
+                        <a class="button button-outline-dark button-full button-small" href="<?= e(app_url('pesan.php?order=' . (int) $order['id'])) ?>">
                             Chat admin toko
                         </a>
                 </div>

@@ -295,7 +295,7 @@ require __DIR__ . '/header.php';
 
                 <div class="quick-reminder-row">
                     <a class="button button-outline-dark button-full button-small"
-                        href="../chat.php?customer=<?= (int) $selectedOrder['user_id'] ?>">
+                        href="../pesan.php?order=<?= (int) $selectedOrder['id'] ?>">
                         &#128172; Buka chat / Kirim pengingat ke pelanggan
                     </a>
                 </div>

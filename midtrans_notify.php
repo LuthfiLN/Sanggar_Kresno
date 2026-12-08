@@ -26,7 +26,8 @@ $applied = apply_midtrans_payment(
     (string) ($notification['order_id'] ?? ''),
     (string) ($notification['transaction_status'] ?? ''),
     (string) ($notification['fraud_status'] ?? ''),
-    $gross
+    $gross,
+    $notification
 );
 
 if (!$applied) {

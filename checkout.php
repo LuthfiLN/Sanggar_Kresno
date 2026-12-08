@@ -162,7 +162,7 @@ require __DIR__ . '/header.php';
                 <div class="summary-row"><span>Ongkir</span><span>Dinegosiasikan</span></div>
                 <p class="payment-note">Admin mengonfirmasi ongkir lewat chat. Pesanan diproses setelah DP 50%
                     terverifikasi.</p>
-                <a class="button button-outline button-small" href="chat.php">Tanya ongkir ke admin</a>
+                <a class="button button-outline button-small" href="pesan.php">Tanya ongkir ke admin</a>
             </section>
             <section class="checkout-rule">
                 <strong>Ketentuan Pre-order</strong>

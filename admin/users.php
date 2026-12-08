@@ -72,8 +72,11 @@ require __DIR__ . '/header.php';
                     </div>
                     <div class="form-group-clean">
                         <label for="admin-pass">Kata sandi awal</label>
-                        <input id="admin-pass" type="password" name="password" required minlength="6"
-                            placeholder="Minimal 6 karakter">
+                        <div class="password-field">
+                            <input id="admin-pass" type="password" name="password" required minlength="6"
+                                placeholder="Minimal 6 karakter">
+                            <button class="password-toggle" type="button" data-password-toggle="admin-pass" aria-label="Tampilkan kata sandi" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+                        </div>
                     </div>
                     <button class="button button-solid-black button-full" type="submit">Buat akun admin</button>
                 </form>

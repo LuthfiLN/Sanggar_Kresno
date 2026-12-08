@@ -49,7 +49,7 @@ $flashMessage = take_flash();
                 class="<?= $currentNav === 'how' ? 'is-active' : '' ?>">Cara pesan</a>
             <a href="<?= e(app_url('orders.php')) ?>" class="<?= $currentNav === 'orders' ? 'is-active' : '' ?>">Pesanan
                 saya</a>
-            <a href="<?= e(app_url('chat.php')) ?>" class="<?= $currentNav === 'chat' ? 'is-active' : '' ?>">Chat
+            <a href="<?= e(app_url('pesan.php')) ?>" class="<?= $currentNav === 'chat' ? 'is-active' : '' ?>">Chat
                 Admin</a>
             <?php endif; ?>
         </nav>

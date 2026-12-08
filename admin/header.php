@@ -7,7 +7,7 @@ $adminNavigation = [
     'overview' => ['Ringkasan', 'admin/index.php', 'M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
     'products' => ['Produk', 'admin/products.php', 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4'],
     'orders' => ['Pesanan', 'admin/kelola_orders.php', 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2'],
-    'chat' => ['Negosiasi', 'chat.php', 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
+    'chat' => ['Negosiasi', 'pesan.php', 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
     'reports' => ['Laporan', 'admin/reports.php', 'M18 20V10M12 20V4M6 20v-6'],
     'admins' => ['Akun admin', 'admin/users.php', 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'],
 ];

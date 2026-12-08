@@ -53,16 +53,8 @@ $dpAmount = round($total * 0.5, 2);
 $scheduledDate = !empty($_SESSION['preorder_delivery_date']) ? indo_date($_SESSION['preorder_delivery_date']) : indo_date(min_preorder_date());
 $fulfillment = $_SESSION['preorder_fulfillment'] ?? 'delivery';
 
+// Pesanan baru tidak menampilkan riwayat chat dari pesanan sebelumnya.
 $recentMessages = [];
-if ($viewer) {
-    $chatQuery = db()->prepare('SELECT * FROM messages WHERE customer_id = ? ORDER BY id DESC LIMIT 3');
-    $chatQuery->execute([$viewer['id']]);
-    $recentMessages = array_reverse($chatQuery->fetchAll());
-        foreach ($recentMessages as &$message) {
-            $message['body'] = decrypt_message((string) $message['body']);
-        }
-        unset($message);
-}
 
 $pageTitle = 'Keranjang Checkout';
 $currentNav = 'cart';
@@ -182,7 +174,7 @@ require __DIR__ . '/header.php';
                 </div>
 
                 <div class="chat-preview-actions">
-                    <a class="button button-outline-dark button-full" href="<?= e(app_url('chat.php')) ?>">
+                    <a class="button button-outline-dark button-full" href="<?= e(app_url('pesan.php')) ?>">
                         Buka ruang obrolan / Chat admin &rarr;
                     </a>
                 </div>
