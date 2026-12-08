@@ -79,16 +79,16 @@ function is_infinityfree(): bool
 }
 
 if (!defined('DB_HOST')) {
-    define('DB_HOST', is_infinityfree() ? 'sql211.infinityfree.com' : '127.0.0.1');
+    define('DB_HOST', '127.0.0.1');
 }
 if (!defined('DB_NAME')) {
-    define('DB_NAME', is_infinityfree() ? 'if0_43557878_db_sanggarkresno' : 'sanggar_kresno');
+    define('DB_NAME', 'sanggar_kresno');
 }
 if (!defined('DB_USER')) {
-    define('DB_USER', is_infinityfree() ? 'if0_43557878' : 'root');
+    define('DB_USER', 'root');
 }
 if (!defined('DB_PASS')) {
-    define('DB_PASS', is_infinityfree() ? 'SanggarKresno22' : '');
+    define('DB_PASS', '');
 }
 if (!defined('DB_PORT')) {
     define('DB_PORT', '3306');
@@ -911,7 +911,7 @@ function apply_midtrans_payment(
             "UPDATE orders
              SET payment_status = 'dp_paid',
                  status = CASE
-                     WHEN status IN ('pending', 'cancelled') THEN 'processing'
+                     WHEN status = 'pending' THEN 'processing'
                      ELSE status
                  END
              WHERE id = ?
@@ -922,7 +922,7 @@ function apply_midtrans_payment(
             "UPDATE orders
              SET payment_status = 'paid',
                  status = CASE
-                     WHEN status IN ('pending', 'cancelled') THEN 'processing'
+                     WHEN status = 'pending' THEN 'processing'
                      ELSE status
                  END
              WHERE id = ?

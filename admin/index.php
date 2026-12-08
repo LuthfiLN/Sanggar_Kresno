@@ -42,17 +42,22 @@ $productionItems = $productionQuery->fetchAll();
 
 $monthStart = new DateTimeImmutable('first day of this month');
 $monthStartSql = $monthStart->modify('-5 months')->format('Y-m-01');
-$monthlyQuery = $pdo->prepare("SELECT
-    DATE_FORMAT(created_at, '%Y-%m-01') AS month_key,
-    COUNT(*) AS total_orders,
-    COALESCE(SUM(CASE WHEN payment_status IN ('dp_paid', 'paid') THEN dp_amount ELSE 0 END), 0) AS cash_received,
-    COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN 0 ELSE GREATEST((total + shipping_fee) - dp_amount, 0) END), 0) AS remaining_bill
-FROM orders
-WHERE created_at >= ? AND status <> 'cancelled'
-GROUP BY DATE_FORMAT(created_at, '%Y-%m-01')
-ORDER BY month_key DESC");
-$monthlyQuery->execute([$monthStartSql]);
-$monthlyRows = $monthlyQuery->fetchAll();
+$monthlyRows = [];
+try {
+    $monthlyQuery = $pdo->prepare("SELECT
+        DATE_FORMAT(created_at, '%Y-%m-01') AS month_key,
+        COUNT(*) AS total_orders,
+        COALESCE(SUM(CASE WHEN payment_status IN ('dp_paid', 'paid') THEN dp_amount ELSE 0 END), 0) AS cash_received,
+        COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN 0 ELSE GREATEST((total + shipping_fee) - dp_amount, 0) END), 0) AS remaining_bill
+    FROM orders
+    WHERE created_at >= ? AND status <> 'cancelled'
+    GROUP BY DATE_FORMAT(created_at, '%Y-%m-01')
+    ORDER BY month_key DESC");
+    $monthlyQuery->execute([$monthStartSql]);
+    $monthlyRows = $monthlyQuery->fetchAll();
+} catch (Throwable $exception) {
+    error_log('Dashboard monthly summary failed: ' . $exception->getMessage());
+}
 
 $pageTitle = 'Ringkasan Batch';
 $adminActive = 'overview';

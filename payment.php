@@ -51,7 +51,8 @@ if (midtrans_configured() && $amountToPay >= 1) {
         $snap = midtrans_create_snap($order, $customer, $forceNewSnap);
         $snapToken = (string) ($snap['token'] ?? '');
     } catch (Throwable $e) {
-        $snapError = $e->getMessage();
+        error_log('Payment page Snap creation failed: ' . $e->getMessage());
+        $snapError = 'Pembayaran belum dapat dibuat. Silakan coba lagi.';
     }
 } elseif (!midtrans_configured()) {
     $snapError = 'Kunci Midtrans belum diatur.';
@@ -94,7 +95,6 @@ require __DIR__ . '/header.php';
                         <span class="qris-badge">MIDTRANS</span>
                         <span class="qris-sub">QRIS, Virtual Account, e-Wallet</span>
                     </div>
-                    <span class="method-tag"><?= midtrans_is_production() ? 'Production' : 'Sandbox' ?></span>
                 </div>
 
                 <div class="qris-body">
@@ -103,6 +103,10 @@ require __DIR__ . '/header.php';
 
                     <?php if ($snapError !== ''): ?>
                         <p class="payment-note"><?= e($snapError) ?></p>
+                        <a class="button button-dark button-large button-full"
+                            href="<?= e(app_url('payment.php?id=' . (int) $orderId . '&retry=' . time())) ?>">
+                            Coba lagi
+                        </a>
                     <?php else: ?>
                         <ol class="payment-steps-list">
                             <li><span>01</span> Klik tombol bayar. Jendela Midtrans terbuka.</li>

@@ -1,5 +1,6 @@
 {
     "require": {
-        "sawirricardo/midtrans-api": "^1.0"
+        "sawirricardo/midtrans-api": "^1.0",
+        "midtrans/midtrans-php": "^2.6"
     }
 }
