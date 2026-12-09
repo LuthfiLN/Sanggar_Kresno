@@ -53,8 +53,10 @@ if ($isFullyPaid) {
     $paidAmount = $totalWithShipping;
 }
 $remainingAmount = max(0.0, $totalWithShipping - $paidAmount);
+$shippingAgreed = (float) ($order['shipping_fee'] ?? 0) > 0;
 $canSettle = $order['payment_status'] === 'dp_paid'
-    && $remainingAmount > 0; 
+    && $remainingAmount > 0
+    && $shippingAgreed;
 
 $scheduledDateStr = $order['delivery_date'] ? indo_date($order['delivery_date']) : 'Belum ditentukan';
 $pageTitle = 'Status Preorder #' . $orderCode;
@@ -226,7 +228,11 @@ require __DIR__ . '/header.php';
                 </a>
                 <?php elseif ($remainingAmount > 0): ?>
                 <h3 class="action-amount-large"><?= rupiah($remainingAmount) ?></h3>
-                <p class="action-desc">Sisa pelunasan produk<?= (float) ($order['shipping_fee'] ?? 0) > 0 ? ' dan ongkir' : '' ?> sebelum pesanan dikirim.</p>
+                <p class="action-desc"><?php if ((float) ($order['shipping_fee'] ?? 0) <= 0): ?>
+                    Sepakati ongkir terlebih dahulu melalui chat dengan admin. Tombol pelunasan akan tersedia setelah ongkir ditetapkan.
+                    <?php else: ?>
+                    Sisa pelunasan produk dan ongkir dibayar sebelum pesanan dikirim.
+                    <?php endif; ?></p>
                 <?php if ($canSettle): ?>
                 <a class="button button-solid-black button-full"
                     href="<?= e(app_url('payment.php?id=' . (int) $order['id'])) ?>">

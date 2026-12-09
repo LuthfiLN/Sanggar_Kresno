@@ -714,6 +714,7 @@ function midtrans_create_snap(array $order, array $customer, bool $forceNew = fa
             'finish' => $appUrl . '/order_detail.php?id=' . (int) $order['id'],
         ],
         'expiry' => [
+            'start_time' => date('Y-m-d H:i:s O'),
             'unit' => 'hours',
             'duration' => 24,
         ],

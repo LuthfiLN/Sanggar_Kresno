@@ -13,15 +13,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'save') {
         $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT) ?: null;
+        $image = '';
+        if ($id) {
+            $existingImage = $pdo->prepare('SELECT image_url FROM products WHERE id = ?');
+            $existingImage->execute([$id]);
+            $image = (string) ($existingImage->fetchColumn() ?: '');
+        }
         $name = trim((string) ($_POST['name'] ?? ''));
         $description = trim((string) ($_POST['description'] ?? ''));
         $category = trim((string) ($_POST['category'] ?? ''));
         $price = filter_var($_POST['price'] ?? null, FILTER_VALIDATE_FLOAT);
         $stock = filter_var($_POST['stock'] ?? null, FILTER_VALIDATE_INT);
-        $image = trim((string) ($_POST['image_url'] ?? ''));
         $isActive = isset($_POST['is_active']) ? (int) $_POST['is_active'] : 1;
 
-        if ($name === '' || $category === '' || $price === false || $price <= 0 || $stock === false || $stock < 0) {
+        if (isset($_FILES['image_file']) && $_FILES['image_file']['error'] !== UPLOAD_ERR_NO_FILE) {
+            $upload = $_FILES['image_file'];
+            $allowedMime = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+            $mime = (new finfo(FILEINFO_MIME_TYPE))->file($upload['tmp_name']);
+            if ($upload['error'] !== UPLOAD_ERR_OK || $upload['size'] > 5 * 1024 * 1024 || !isset($allowedMime[$mime])) {
+                $error = 'Foto harus JPG, PNG, atau WEBP dengan ukuran maksimal 5 MB.';
+            } else {
+                $uploadDir = dirname(__DIR__) . '/uploads/products';
+                if (!is_dir($uploadDir)) {
+                    mkdir($uploadDir, 0755, true);
+                }
+                $filename = bin2hex(random_bytes(16)) . '.' . $allowedMime[$mime];
+                if (move_uploaded_file($upload['tmp_name'], $uploadDir . '/' . $filename)) {
+                    $image = 'uploads/products/' . $filename;
+                } else {
+                    $error = 'Foto gagal disimpan. Coba lagi.';
+                }
+            }
+        }
+
+        if ($error !== '' || $name === '' || $category === '' || $price === false || $price <= 0 || $stock === false || $stock < 0) {
             $error = 'Lengkapi nama produk, kategori, harga valid, dan kuota batch.';
         } elseif ($id) {
             $query = $pdo->prepare('UPDATE products SET name = ?, description = ?, category = ?, price = ?, stock = ?, image_url = ?, is_active = ? WHERE id = ?');
@@ -216,7 +241,7 @@ require __DIR__ . '/header.php';
                 <small
                     class="panel-sub"><?= $editProduct ? 'Perbarui data produk atau kuota batch.' : 'Lengkapi informasi menu pre-order baru.' ?></small>
 
-                <form class="form-stack admin-product-form" method="post" action="products.php">
+                <form class="form-stack admin-product-form" method="post" action="products.php" enctype="multipart/form-data">
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="save">
                     <input type="hidden" name="id" value="<?= (int) ($editProduct['id'] ?? 0) ?>">
@@ -228,10 +253,10 @@ require __DIR__ . '/header.php';
                     </div>
 
                     <div class="form-group-clean">
-                        <label for="image_url">Foto produk</label>
-                        <input id="image_url" type="text" name="image_url" placeholder="Link Gambar"
-                            value="<?= e($editProduct['image_url'] ?? '') ?>"
-                            oninput="document.getElementById('formImgPreview').src = this.value || 'assets/product-nastar.png'">
+                        <label for="image_file">Foto produk</label>
+                        <input id="image_file" type="file" name="image_file" accept="image/jpeg,image/png,image/webp"
+                            onchange="previewProductImage(this)">
+                        <small>Pilih foto dari perangkat. JPG, PNG, WEBP, maksimal 5 MB.</small>
                     </div>
 
                     <div class="form-group-clean">
@@ -255,7 +280,7 @@ require __DIR__ . '/header.php';
 
                     <div class="form-group-clean">
                         <label for="price">Harga per toples / porsi (Rp)</label>
-                        <input id="price" type="number" name="price" min="1" step="1000" required
+                        <input id="price" type="number" name="price" min="1" step="1" inputmode="numeric" required
                             placeholder="Misal: 150000" value="<?= e($editProduct['price'] ?? '') ?>">
                     </div>
 
@@ -301,4 +326,11 @@ require __DIR__ . '/header.php';
         </div>
     </div>
 </main>
+<script>
+function previewProductImage(input) {
+    if (input.files && input.files[0]) {
+        document.getElementById('formImgPreview').src = URL.createObjectURL(input.files[0]);
+    }
+}
+</script>
 <?php require __DIR__ . '/footer.php'; ?>

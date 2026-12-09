@@ -22,6 +22,12 @@ if (!$order) {
 
 $items = list_order_items((int) $orderId);
 
+if ($order['payment_status'] === 'dp_paid' && (float) ($order['shipping_fee'] ?? 0) <= 0) {
+    set_flash('error', 'Pelunasan belum tersedia. Tunggu ongkir disepakati admin.');
+    header('Location: ' . app_url('order_detail.php?id=' . $orderId));
+    exit;
+}
+
 if ($order['payment_status'] === 'paid') {
     set_flash('success', 'Pesanan ini sudah lunas.');
     header('Location: ' . app_url('order_detail.php?id=' . $orderId));
@@ -51,8 +57,10 @@ if (midtrans_configured() && $amountToPay >= 1) {
         $snap = midtrans_create_snap($order, $customer, $forceNewSnap);
         $snapToken = (string) ($snap['token'] ?? '');
     } catch (Throwable $e) {
+        $paymentError = '[' . date('Y-m-d H:i:s') . '] ' . $e->getMessage() . PHP_EOL;
         error_log('Payment page Snap creation failed: ' . $e->getMessage());
-        $snapError = 'Pembayaran belum dapat dibuat. Silakan coba lagi.';
+        @file_put_contents(__DIR__ . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'payment-error.log', $paymentError, FILE_APPEND | LOCK_EX);
+        $snapError = 'Pembayaran belum dapat dibuat. Buka storage/payment-error.log untuk melihat penyebabnya.';
     }
 } elseif (!midtrans_configured()) {
     $snapError = 'Kunci Midtrans belum diatur.';
